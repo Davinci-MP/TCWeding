@@ -5,6 +5,7 @@ import { googleFontsUrl } from "@/lib/fonts";
 import { DEMO_COUPLE } from "@/lib/invitation";
 import { SLIDE_DEMO_PHOTOS, SLIDE_MOTIONS, SLIDE_SCRIPTS, SLIDE_STYLES, type SlideStyle } from "@/lib/thiep";
 import { Icon } from "@/templates/icons";
+import { contrastRatio } from "@/templates/palettes";
 import { patchDraft } from "./draftStore";
 
 const SCENES = 12; // mở đầu + 10 ảnh + kết
@@ -80,6 +81,8 @@ function Caption({ s, i, names, top }: { s: SlideStyle; i: number; names: string
 function TitleCard({ s, end, names }: { s: SlideStyle; end: boolean; names: string }) {
   const p = s.palette;
   const t = (ms: number) => `${TRANS_MS * 0.4 + ms}ms`;
+  // Tên đôi là chữ chính của cảnh: màu nhấn chìm vào nền thì dùng màu chữ
+  const ink = /^#[0-9a-f]{6}$/i.test(p.accent) && /^#[0-9a-f]{6}$/i.test(p.bg) && contrastRatio(p.accent, p.bg) < 3 ? p.text : p.accent;
   return (
     <div
       className="absolute inset-0 flex flex-col items-center justify-center px-[10%] text-center"
@@ -90,10 +93,10 @@ function TitleCard({ s, end, names }: { s: SlideStyle; end: boolean; names: stri
       <p className="uppercase opacity-80" style={{ fontFamily: p.heading, fontSize: "max(7px, 1.5cqw)", letterSpacing: "0.34em", animation: `ss-rise 1000ms cubic-bezier(.22,1,.36,1) ${t(200)} both` }}>
         {end ? "Thank you" : s.script.title}
       </p>
-      <p className="mt-[1.4cqw] leading-[0.95]" style={{ fontFamily: p.script, color: p.accent, fontSize: "max(22px, 8.4cqw)", animation: `ss-reveal 1700ms cubic-bezier(.22,1,.36,1) ${t(450)} both` }}>
+      <p className="mt-[1.4cqw] leading-[0.95]" style={{ fontFamily: p.script, color: ink, fontSize: "max(22px, 8.4cqw)", animation: `ss-reveal 1700ms cubic-bezier(.22,1,.36,1) ${t(450)} both` }}>
         <Names names={names} />
       </p>
-      <span className="mt-[1.8cqw] flex items-center gap-[1cqw]" style={{ color: p.accent }} aria-hidden>
+      <span className="mt-[1.8cqw] flex items-center gap-[1cqw]" style={{ color: ink }} aria-hidden>
         <span className="h-px w-[7cqw] origin-right bg-current" style={{ animation: `ss-draw 1000ms cubic-bezier(.65,0,.35,1) ${t(1000)} both` }} />
         <span className="h-[0.8cqw] max-h-2 min-h-1 w-[0.8cqw] min-w-1 max-w-2 rotate-45 bg-current" style={{ animation: `ss-fade 600ms ease ${t(1200)} both` }} />
         <span className="h-px w-[7cqw] origin-left bg-current" style={{ animation: `ss-draw 1000ms cubic-bezier(.65,0,.35,1) ${t(1000)} both` }} />
@@ -186,6 +189,45 @@ function SceneBody({ s, i, names }: { s: SlideStyle; i: number; names: string })
   );
 }
 
+/*
+ * Font của từng mẫu phải tải xong (kể cả phần dấu tiếng Việt, Google tách thành tệp riêng)
+ * trước khi chữ hiện, nếu không tên sẽ hiện bằng font khác rồi đổi giữa chừng.
+ */
+const loadedFonts = new Set<string>();
+const VI_SAMPLE = "ăâđêôơưĂÂĐÊÔƠƯ àảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵ ÀẢÃÁẠÒỎÕÓỌÙỦŨÚỤ";
+
+function useFontsReady(families: string[], text: string) {
+  const key = families.join("|") + "|" + text;
+  const [ready, setReady] = useState(() => loadedFonts.has(key));
+  useEffect(() => {
+    if (loadedFonts.has(key)) return setReady(true);
+    setReady(false);
+    let alive = true;
+    const sample = `${text} ${text.toUpperCase()} ${VI_SAMPLE}`;
+    const until = performance.now() + 3500;
+    (async () => {
+      // Bảng CSS của Google Fonts có thể chưa nạp xong: chưa có @font-face thì load() trả mảng rỗng, chờ rồi thử lại
+      while (alive && performance.now() < until) {
+        try {
+          const got = await Promise.all(families.map((f) => document.fonts.load(`1em ${f}`, sample)));
+          if (got.every((x) => x.length > 0)) break;
+        } catch {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      if (!alive) return;
+      loadedFonts.add(key);
+      setReady(true);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return ready;
+}
+
 /**
  * Sân khấu của slideshow: giữ cảnh trước nằm dưới trong lúc cảnh mới chạy hiệu ứng vào,
  * nên chuyển cảnh liền mạch như video thay vì nhảy cảnh.
@@ -208,10 +250,12 @@ function Stage({ s, i, names, progress }: { s: SlideStyle; i: number; names: str
     setLayers([{ i: last.current, out: false }]);
   }, [s.id]);
 
+  const fontsReady = useFontsReady([s.palette.heading, s.palette.script], `${names} ${s.script.title} ${s.script.line} ${CAPTIONS.join(" ")}`);
+
   const m = s.motion.id;
   return (
     <div className="@container absolute inset-0 overflow-hidden" style={{ background: m === "cinema" || m === "film" ? "#000" : s.palette.bg }}>
-      {layers.map((l) => (
+      {fontsReady && layers.map((l) => (
         <div
           key={`${s.id}-${l.i}`}
           className="absolute inset-0"
@@ -237,7 +281,7 @@ function Stage({ s, i, names, progress }: { s: SlideStyle; i: number; names: str
 const KEYFRAMES = `
   @keyframes ss-fade { from { opacity: 0 } to { opacity: 1 } }
   @keyframes ss-rise { from { opacity: 0; transform: translateY(40%) } to { opacity: 1; transform: none } }
-  @keyframes ss-reveal { from { opacity: 0; filter: blur(10px); letter-spacing: .12em; transform: scale(.96) } to { opacity: 1; filter: blur(0); letter-spacing: 0; transform: none } }
+  @keyframes ss-reveal { from { opacity: 0; filter: blur(8px); clip-path: inset(-20% 100% -20% 0); transform: translateY(6%) } 40% { opacity: 1 } to { opacity: 1; filter: blur(0); clip-path: inset(-20% -5% -20% 0); transform: none } }
   @keyframes ss-draw { from { transform: scaleX(0) } to { transform: scaleX(1) } }
   @keyframes ss-progress { from { transform: scaleX(0) } to { transform: scaleX(1) } }
   @keyframes ss-life-in { from { transform: scale(1.03) } to { transform: scale(1.12) } }
@@ -333,7 +377,11 @@ export function SlideshowGallery({ names = DEMO_COUPLE.pair }: { names?: string 
   const hero = list[0] ?? SLIDE_STYLES[0];
   const [heroI, setHeroI] = useTicker(!playing, SCENE_MS);
   // Font chữ của các mẫu đang hiện (tên viết tay, tiêu đề) — thiếu thì tên hiện bằng font thường
-  const fontsHref = useMemo(() => googleFontsUrl([hero, ...shown, ...(playing ? [playing] : [])].flatMap((x) => [x.palette.heading, x.palette.script])), [hero, shown, playing]);
+  // Mỗi font một link riêng: mở thêm mẫu chỉ nạp font mới, không nạp lại cả bộ
+  const fontHrefs = useMemo(
+    () => [...new Set([hero, ...shown, ...(playing ? [playing] : [])].flatMap((x) => [x.palette.heading, x.palette.script]).map((f) => googleFontsUrl([f])).filter(Boolean))],
+    [hero, shown, playing],
+  );
 
   function pick(s: SlideStyle) {
     patchDraft({ slideshow: true, slideshowId: s.id });
@@ -344,7 +392,9 @@ export function SlideshowGallery({ names = DEMO_COUPLE.pair }: { names?: string 
   return (
     <>
       <style>{KEYFRAMES}</style>
-      {fontsHref && <link rel="stylesheet" href={fontsHref} precedence="default" />}
+      {fontHrefs.map((href) => (
+        <link key={href} rel="stylesheet" href={href} precedence="default" />
+      ))}
       <div className="grid items-center gap-10 lg:grid-cols-[1.25fr_1fr]">
         <div>
           <button type="button" onClick={() => setPlaying(hero)} className="relative block aspect-video w-full overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/10" aria-label={`Xem trình chiếu mẫu ${hero.code}`}>
