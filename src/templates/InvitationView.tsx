@@ -7,7 +7,7 @@ import { initials, type InvitationData } from "@/lib/invitation";
 import { fontUrl, getTemplateDef } from "./registry";
 import { Hero } from "./heroes";
 import type { IconName } from "./icons";
-import { Faq, FloatingDock, Gallery, GateFold, MusicButton, RsvpForm, useMusic, Wishes, type WishItem } from "./interactive";
+import { Faq, FloatingDock, Gallery, GateFold, gateTone, MusicButton, RsvpForm, useMusic, Wishes, type WishItem } from "./interactive";
 import { FallingEffect, isImmersive, Marquee, ModeContext, ScrollProgress, type ViewMode } from "./motion";
 import { FramesContext, formatDate, Section, SectionTitle, TplContext } from "./parts";
 import { resolveMusic } from "./music/tracks";
@@ -48,6 +48,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
   const c = tpl.colors;
   // màu chủ đạo + chữ trên nút luôn đủ tương phản (WCAG) với mọi bảng màu / màu tự chọn
   const { primary, onPrimary } = useMemo(() => accessiblePrimary(data.primaryColor || c.primary, c.bg, c.onPrimary, c.text), [data.primaryColor, c.primary, c.bg, c.onPrimary, c.text]);
+  const gate = useMemo(() => gateTone(primary, c.accent, c.heroBg, c.heroText), [primary, c.accent, c.heroBg, c.heroText]);
   const [opened, setOpened] = useState(!isImmersive(mode));
   // trong trình soạn thảo đã có trình nghe thử riêng
   const music = useMusic(mode === "live" || mode === "demo" ? resolveMusic(data, tpl.id) : null);
@@ -117,6 +118,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
           bride={data.bride.name}
           dateText={date?.short ?? ""}
           guestName={guestName}
+          tone={gate}
           onOpen={() => {
             setOpened(true);
             music.play();
