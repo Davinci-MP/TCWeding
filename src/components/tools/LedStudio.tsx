@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { googleFontsUrl } from "@/lib/fonts";
-import { DEMO_COUPLE } from "@/lib/invitation";
+import { DEMO_COUPLE, DEMO_PHOTOS, unsplash } from "@/lib/invitation";
 import { downloadBlob, pickVideoFormat, recordCanvas, slugifyVi } from "@/lib/videoRecorder";
 import {
   DEFAULT_OPTIONS,
@@ -16,6 +16,7 @@ import {
   LED_SIZES,
   LED_THEMES,
   loadLedFonts,
+  PHOTO_LAYOUTS,
   type LedData,
   type LedEffect,
   type LedFontId,
@@ -28,7 +29,10 @@ import {
   type LedThemeId,
 } from "./ledScenes";
 
-const DURATIONS = [15, 30, 60];
+const DURATIONS = [15, 30, 60, 90, 120];
+const MAX_PHOTOS = 12;
+const SAMPLE_PHOTOS = (["coupleClose", "coupleSunset", "coupleVeilKiss", "coupleField"] as const).map((k) => unsplash(DEMO_PHOTOS[k], 1600));
+type Pic = { id: string; img: HTMLCanvasElement; thumb: string };
 const STORE = "tcw-led-v2";
 const EYEBROWS = ["Lễ Thành Hôn", "Lễ Vu Quy", "Tiệc Cưới", "Lễ Báo Hỷ", "Welcome to our wedding"];
 const FONTS_HREF = googleFontsUrl(Object.values(LED_FONTS).map((f) => f.family));
@@ -46,7 +50,7 @@ const DEFAULT_DATA: LedData = {
 };
 
 /** Ảnh lớn thu về tối đa 2400px để vẽ mỗi khung hình không bị giật. */
-async function loadPhoto(file: File): Promise<HTMLCanvasElement> {
+async function loadPhoto(file: Blob): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -65,13 +69,16 @@ async function loadPhoto(file: File): Promise<HTMLCanvasElement> {
 
 const even = (n: number) => Math.round(Math.min(3840, Math.max(320, n || 0)) / 2) * 2;
 
+const SAMPLE_BLOCK = "Bố cục này đang dùng ảnh mẫu. Hãy thêm ảnh cưới của hai bạn, hoặc chọn bố cục Cổ điển / Chữ lồng nếu không dùng ảnh.";
+
 export function LedStudio() {
   const [data, setData] = useState<LedData>(DEFAULT_DATA);
   const [opts, setOpts] = useState<LedOptions>(DEFAULT_OPTIONS);
   const [ratio, setRatio] = useState<LedRatio>("16:9");
   const [customSize, setCustomSize] = useState({ w: 3840, h: 1080 });
   const [seconds, setSeconds] = useState(15);
-  const [photo, setPhoto] = useState<LedPhoto>(null);
+  const [pics, setPics] = useState<Pic[]>([]);
+  const [samples, setSamples] = useState<HTMLCanvasElement[]>([]);
   const [tab, setTab] = useState<Tab>("content");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -80,8 +87,12 @@ export function LedStudio() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const restored = useRef(false);
-  const live = useRef({ data, opts, seconds, photo });
-  live.current = { data, opts, seconds, photo };
+  // Chưa có ảnh của hai bạn thì xem trước bằng ảnh mẫu, để thấy ngay bố cục có ảnh trông thế nào
+  const photos: NonNullable<LedPhoto>[] = pics.length ? pics.map((x) => x.img) : samples;
+  const needsPhoto = PHOTO_LAYOUTS.includes(opts.layout);
+  const usingSample = needsPhoto && !pics.length;
+  const live = useRef({ data, opts, seconds, photos });
+  live.current = { data, opts, seconds, photos };
 
   const { w, h } = ratio === "custom" ? { w: even(customSize.w), h: even(customSize.h) } : LED_SIZES[ratio];
   const patch = (p: Partial<LedOptions>) => setOpts((o) => ({ ...o, ...p }));
@@ -109,6 +120,48 @@ export function LedStudio() {
     return () => clearTimeout(id);
   }, [data, opts, ratio, customSize, seconds]);
 
+  useEffect(() => {
+    let alive = true;
+    Promise.all(
+      SAMPLE_PHOTOS.map((u) =>
+        fetch(u)
+          .then((r) => r.blob())
+          .then(loadPhoto)
+          .catch(() => null),
+      ),
+    ).then((list) => alive && setSamples(list.filter((x): x is HTMLCanvasElement => !!x)));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Đổi bố cục thì thông báo cũ (ví dụ đang dùng ảnh mẫu) không còn đúng nữa
+  useEffect(() => setError(""), [opts.layout]);
+
+  async function addFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setError("");
+    const room = MAX_PHOTOS - pics.length;
+    const list = [...files].filter((f) => f.type.startsWith("image/")).slice(0, room);
+    const added: Pic[] = [];
+    for (const f of list) {
+      try {
+        const img = await loadPhoto(f);
+        const th = document.createElement("canvas");
+        const k = 200 / Math.max(img.width, img.height);
+        th.width = Math.round(img.width * k);
+        th.height = Math.round(img.height * k);
+        th.getContext("2d")!.drawImage(img, 0, 0, th.width, th.height);
+        added.push({ id: `${Date.now()}-${Math.random()}`, img, thumb: th.toDataURL("image/jpeg", 0.8) });
+      } catch {
+        setError(`Không đọc được ảnh “${f.name}”. Hãy thử ảnh JPG hoặc PNG khác.`);
+      }
+    }
+    if (files.length > room) setError(`Chỉ dùng tối đa ${MAX_PHOTOS} ảnh, đã bỏ bớt ảnh thừa.`);
+    setPics((x) => [...x, ...added]);
+    if (added.length && !needsPhoto) patch({ layout: "arch" });
+  }
+
   // Font tên đôi tải xong thì vẽ lại ảnh mẫu
   useEffect(() => {
     let alive = true;
@@ -128,7 +181,7 @@ export function LedStudio() {
     const tick = () => {
       const L = live.current;
       const loop = L.seconds * 1000;
-      drawLed(ctx, canvas.width, canvas.height, (performance.now() - start) % loop, L.data, L.opts, loop, L.photo);
+      drawLed(ctx, canvas.width, canvas.height, (performance.now() - start) % loop, L.data, L.opts, loop, L.photos);
       raf = requestAnimationFrame(tick);
     };
     tick();
@@ -139,6 +192,7 @@ export function LedStudio() {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
+    if (usingSample) return setError(SAMPLE_BLOCK);
     setError("");
     setProgress(0);
     const ac = new AbortController();
@@ -148,7 +202,7 @@ export function LedStudio() {
       const loop = seconds * 1000;
       const { blob, ext } = await recordCanvas(canvas, {
         durationMs: loop,
-        draw: (t) => drawLed(ctx, canvas.width, canvas.height, t, data, opts, loop, photo),
+        draw: (t) => drawLed(ctx, canvas.width, canvas.height, t, data, opts, loop, photos),
         onProgress: setProgress,
         signal: ac.signal,
       });
@@ -162,6 +216,7 @@ export function LedStudio() {
   }
 
   async function exportImage() {
+    if (usingSample) return setError(SAMPLE_BLOCK);
     setError("");
     await loadLedFonts(opts.nameFont, `${data.groom} ${data.bride}`);
     // Vẽ trên canvas riêng ở khung hình chữ đã hiện đủ
@@ -169,14 +224,14 @@ export function LedStudio() {
     cv.width = w;
     cv.height = h;
     const loop = seconds * 1000;
-    drawLed(cv.getContext("2d")!, w, h, loop * 0.4, data, { ...opts, intro: "none" }, loop, photo);
+    drawLed(cv.getContext("2d")!, w, h, loop * 0.4, data, { ...opts, intro: "none" }, loop, photos);
     cv.toBlob((b) => b && downloadBlob(b, `man-hinh-led-${slugifyVi(`${data.groom} ${data.bride}`)}.png`), "image/png");
   }
 
   const set = (k: keyof LedData) => (e: React.ChangeEvent<HTMLInputElement>) => setData({ ...data, [k]: e.target.value });
   const busy = progress !== null;
-  const needsPhoto = opts.layout === "photo" || opts.layout === "split" || opts.layout === "arch";
   const tall = h > w;
+  const perPhoto = Math.round((seconds / Math.max(1, photos.length)) * 10) / 10;
 
   return (
     <div className="space-y-10">
@@ -188,7 +243,7 @@ export function LedStudio() {
           <h2 className="font-serif-display text-2xl font-semibold">Chọn nhanh một phong cách</h2>
           <p className="hidden text-sm text-zinc-500 sm:block">Chọn xong vẫn chỉnh được từng chi tiết bên dưới</p>
         </div>
-        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {LED_PRESETS.map((pr) => {
             const active = !opts.custom.on && (Object.keys(pr.opts) as (keyof LedOptions)[]).every((k) => k === "effect" || opts[k] === pr.opts[k]);
             return (
@@ -200,7 +255,7 @@ export function LedStudio() {
                   aria-pressed={active}
                   className={`group block w-full cursor-pointer overflow-hidden rounded-xl border bg-white text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/30 ${active ? "border-brand ring-2 ring-brand/25" : "border-zinc-200 hover:border-zinc-400"}`}
                 >
-                  <PresetThumb data={data} opts={{ ...opts, ...pr.opts, custom: { ...opts.custom, on: false } }} photo={photo} tick={fontTick} />
+                  <PresetThumb data={data} opts={{ ...opts, ...pr.opts, custom: { ...opts.custom, on: false } }} photos={photos} tick={fontTick} />
                   <span className="block px-3 py-2 text-sm font-semibold">{pr.name}</span>
                 </button>
               </li>
@@ -227,6 +282,65 @@ export function LedStudio() {
         </div>
 
         <div>
+          <div className="mb-6 rounded-2xl border border-zinc-200 bg-white p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="font-semibold">
+                Ảnh cưới <span className="font-normal text-zinc-500">· {pics.length}/{MAX_PHOTOS}</span>
+              </p>
+              {pics.length > 0 && (
+                <button type="button" disabled={busy} className="text-sm text-zinc-600 underline underline-offset-4 hover:text-zinc-900" onClick={() => setPics([])}>
+                  Bỏ hết
+                </button>
+              )}
+            </div>
+            <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
+              {pics.map((x, i) => (
+                <li key={x.id} className="group relative aspect-square overflow-hidden rounded-lg bg-zinc-100 ring-1 ring-black/5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={x.thumb} alt={`Ảnh ${i + 1}`} className="h-full w-full object-cover" />
+                  <span className="absolute left-1 top-1 rounded bg-black/55 px-1 text-[10px] tabular-nums text-white">{i + 1}</span>
+                  <span className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/60 to-transparent p-1">
+                    <button
+                      type="button"
+                      disabled={busy || i === 0}
+                      aria-label={`Đưa ảnh ${i + 1} lên trước`}
+                      onClick={() => setPics((l) => l.map((y, k) => (k === i - 1 ? l[i] : k === i ? l[i - 1] : y)))}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-xs text-zinc-800 disabled:opacity-0"
+                    >
+                      ◀
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Bỏ ảnh ${i + 1}`}
+                      onClick={() => setPics((l) => l.filter((y) => y.id !== x.id))}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-xs text-zinc-800"
+                    >
+                      ✕
+                    </button>
+                  </span>
+                </li>
+              ))}
+              {pics.length < MAX_PHOTOS && (
+                <li>
+                  <label className={`flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-zinc-300 text-center text-xs text-zinc-600 hover:border-brand hover:text-brand ${busy ? "pointer-events-none opacity-50" : ""}`}>
+                    <span className="text-2xl leading-none">+</span>
+                    <span className="mt-1">Thêm ảnh</span>
+                    <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => addFiles(e.target.files).finally(() => (e.target.value = ""))} />
+                  </label>
+                </li>
+              )}
+            </ul>
+            <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+              {pics.length
+                ? `Ảnh chuyển lần lượt, mỗi ảnh khoảng ${perPhoto} giây (đổi độ dài vòng ở thẻ Hiệu ứng). Dùng nút ◀ để sắp xếp.`
+                : needsPhoto
+                  ? "Đang xem bằng ảnh mẫu. Thêm ảnh cưới của hai bạn (chọn nhiều ảnh một lúc) để tải video về."
+                  : "Thêm ảnh để dùng các bố cục có ảnh: Khung vòm, Ảnh & tên, Ảnh nền, Trình chiếu ảnh, Ghép ảnh."}{" "}
+              Ảnh chỉ nằm trên máy bạn, không tải lên đâu cả.
+            </p>
+          </div>
+
           <div role="tablist" aria-label="Tuỳ chỉnh" className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-200/70 p-1 text-sm">
             {(
               [
@@ -284,36 +398,6 @@ export function LedStudio() {
                 <Field label="Lời nhắn cuối (không bắt buộc)">
                   <input className="input" value={data.message} onChange={set("message")} maxLength={80} placeholder="Cảm ơn quý khách đã đến chung vui" />
                 </Field>
-                <div>
-                  <Legend>Ảnh cưới</Legend>
-                  <div className="flex items-center gap-3">
-                    <label className="btn btn-outline min-h-11 cursor-pointer">
-                      {photo ? "Đổi ảnh" : "Chọn ảnh từ máy"}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="sr-only"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!f) return;
-                          try {
-                            setPhoto(await loadPhoto(f));
-                            if (!needsPhoto) patch({ layout: "arch" });
-                          } catch {
-                            setError("Không đọc được ảnh này. Hãy thử ảnh JPG hoặc PNG khác.");
-                          }
-                        }}
-                      />
-                    </label>
-                    {photo && (
-                      <button type="button" className="text-sm text-zinc-600 underline underline-offset-4 hover:text-zinc-900" onClick={() => setPhoto(null)}>
-                        Bỏ ảnh
-                      </button>
-                    )}
-                  </div>
-                  <p className="mt-2 text-xs text-zinc-500">Dùng cho bố cục Khung vòm, Ảnh & tên, Ảnh nền. Ảnh chỉ nằm trên máy bạn, không tải lên đâu cả.</p>
-                </div>
               </>
             )}
 
@@ -326,15 +410,11 @@ export function LedStudio() {
                       <Choice key={id} active={opts.layout === id} onClick={() => patch({ layout: id })} title={LED_LAYOUTS[id].name} note={LED_LAYOUTS[id].note} />
                     ))}
                   </div>
-                  {needsPhoto && !photo && (
-                    <p className="mt-2 text-xs text-amber-700">
-                      Chưa có ảnh cưới: {opts.layout === "photo" ? "màn hình dùng nền màu như bố cục Cổ điển" : "khung sẽ hiện chữ lồng thay ảnh"}. Thêm ảnh ở thẻ Nội dung.
-                    </p>
-                  )}
-                  {needsPhoto && photo && (
+                  {usingSample && <p className="mt-2 text-xs text-amber-700">Đang xem bằng ảnh mẫu. Thêm ảnh của hai bạn ở khung Ảnh cưới phía trên để tải về.</p>}
+                  {needsPhoto && photos.length > 0 && (
                     <div className="mt-3 space-y-3">
                       <Slider label="Vị trí ảnh (trên ↔ dưới)" min={0} max={1} step={0.05} value={opts.photoY} onChange={(v) => patch({ photoY: v })} />
-                      {opts.layout === "photo" && <Slider label="Độ tối lớp phủ" min={0.2} max={0.8} step={0.05} value={opts.photoDim} onChange={(v) => patch({ photoDim: v })} />}
+                      {(opts.layout === "photo" || opts.layout === "album") && <Slider label="Độ tối lớp phủ" min={0.2} max={0.8} step={0.05} value={opts.photoDim} onChange={(v) => patch({ photoDim: v })} />}
                     </div>
                   )}
                 </div>
@@ -490,13 +570,13 @@ export function LedStudio() {
                         type="button"
                         onClick={() => setSeconds(d)}
                         aria-pressed={seconds === d}
-                        className={`min-h-11 flex-1 cursor-pointer rounded-xl border text-sm font-semibold ${seconds === d ? "border-brand bg-brand text-white" : "border-zinc-200 bg-white hover:border-zinc-400"}`}
+                        className={`min-h-11 flex-1 cursor-pointer whitespace-nowrap rounded-xl border text-xs font-semibold sm:text-sm ${seconds === d ? "border-brand bg-brand text-white" : "border-zinc-200 bg-white hover:border-zinc-400"}`}
                       >
                         {d} giây
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-zinc-500">Vòng dài thì chuyển động chậm, êm hơn. Đặt máy chiếu ở chế độ lặp lại, video chạy suốt buổi tiệc.</p>
+                  <p className="mt-2 text-xs text-zinc-500">Vòng dài thì chuyển động chậm, êm hơn{needsPhoto ? ` (mỗi ảnh khoảng ${perPhoto} giây)` : ""}. Đặt máy chiếu ở chế độ lặp lại, video chạy suốt buổi tiệc.</p>
                 </div>
               </>
             )}
@@ -570,16 +650,16 @@ export function LedStudio() {
 }
 
 /** Ảnh mẫu của một phong cách gợi ý: vẽ một khung hình tĩnh, chữ đã hiện đủ. */
-function PresetThumb({ data, opts, photo, tick }: { data: LedData; opts: LedOptions; photo: LedPhoto; tick: number }) {
+function PresetThumb({ data, opts, photos, tick }: { data: LedData; opts: LedOptions; photos: NonNullable<LedPhoto>[]; tick: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const sig = JSON.stringify([data, opts]);
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
-    const id = setTimeout(() => drawLed(cv.getContext("2d")!, cv.width, cv.height, 6000, data, { ...opts, intro: "none" }, 15000, photo), 150);
+    const id = setTimeout(() => drawLed(cv.getContext("2d")!, cv.width, cv.height, 6000, data, { ...opts, intro: "none" }, 15000, photos), 150);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, photo, tick]);
+  }, [sig, photos, tick]);
   return <canvas ref={ref} width={480} height={270} className="block aspect-video w-full bg-zinc-900" aria-hidden />;
 }
 

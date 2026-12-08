@@ -76,14 +76,19 @@ export const LED_EFFECTS: Record<LedEffect, string> = {
 
 /* ---------------- Bố cục, chữ, khung ---------------- */
 
-export type LedLayout = "classic" | "monogram" | "split" | "photo" | "arch";
+export type LedLayout = "classic" | "monogram" | "split" | "photo" | "arch" | "album" | "collage";
 export const LED_LAYOUTS: Record<LedLayout, { name: string; note: string }> = {
   classic: { name: "Cổ điển", note: "Tên lớn ở giữa" },
   monogram: { name: "Chữ lồng", note: "Vòng chữ cái đầu tên" },
   arch: { name: "Khung vòm", note: "Ảnh trong khung vòm" },
   split: { name: "Ảnh & tên", note: "Ảnh một bên, chữ một bên" },
   photo: { name: "Ảnh nền", note: "Ảnh cưới phủ kín màn" },
+  album: { name: "Trình chiếu ảnh", note: "Ảnh lớn chuyển dần, tên ở dưới" },
+  collage: { name: "Ghép ảnh", note: "Ba khung ảnh polaroid" },
 };
+
+/** Bố cục có dùng ảnh cưới. */
+export const PHOTO_LAYOUTS: LedLayout[] = ["arch", "split", "photo", "album", "collage"];
 
 export type LedFontId = "cormorant" | "playfair" | "great-vibes" | "allura" | "dancing" | "charm" | "alex-brush";
 export const LED_FONTS: Record<LedFontId, { name: string; family: string; css: (s: number) => string; scale: number }> = {
@@ -120,7 +125,7 @@ export type LedOptions = {
 
 export const DEFAULT_OPTIONS: LedOptions = {
   theme: "ruou-vang",
-  layout: "classic",
+  layout: "arch",
   nameFont: "cormorant",
   subFont: "sans",
   effect: "auto",
@@ -142,6 +147,8 @@ export const LED_PRESETS: { id: string; name: string; opts: Partial<LedOptions> 
   { id: "dem-sao", name: "Đêm sao lãng mạn", opts: { theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "write" } },
   { id: "art-deco", name: "Art Deco sang trọng", opts: { theme: "art-deco", layout: "monogram", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
   { id: "hoa-hong", name: "Hoa hồng & ảnh cưới", opts: { theme: "hoa-hong", layout: "split", nameFont: "alex-brush", frame: "floral", effect: "auto", intro: "rise" } },
+  { id: "trinh-chieu", name: "Trình chiếu ảnh cưới", opts: { theme: "ruou-vang", layout: "album", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
+  { id: "ghep-anh", name: "Ghép ảnh polaroid", opts: { theme: "champagne", layout: "collage", nameFont: "allura", frame: "line", effect: "auto", intro: "rise" } },
   { id: "dien-anh", name: "Ảnh nền điện ảnh", opts: { theme: "ngoc-luc-bao", layout: "photo", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
 ];
 
@@ -228,14 +235,43 @@ function particles(kind: string, count: number) {
 
 export type LedPhoto = (CanvasImageSource & { width: number; height: number }) | null;
 
-/** Vẽ ảnh phủ kín khung (như object-fit: cover), phóng chậm qua lại trong mỗi vòng. */
-function drawCover(ctx: CanvasRenderingContext2D, img: NonNullable<LedPhoto>, x: number, y: number, w: number, h: number, focusY: number, c: Clock) {
-  const zoom = 1.04 + 0.07 * (0.5 - 0.5 * Math.cos(TAU * c.P));
+/** Vẽ ảnh phủ kín khung (như object-fit: cover) với độ phóng và độ lia cho trước. */
+function drawCover(ctx: CanvasRenderingContext2D, img: NonNullable<LedPhoto>, x: number, y: number, w: number, h: number, focusY: number, zoom: number, pan: number) {
   const s = Math.max(w / img.width, h / img.height) * zoom;
   const dw = img.width * s;
   const dh = img.height * s;
-  const pan = 0.015 * Math.sin(TAU * c.P) * w;
-  ctx.drawImage(img, x + (w - dw) / 2 + pan, y + (h - dh) * focusY, dw, dh);
+  ctx.drawImage(img, x + (w - dw) / 2 + pan * w, y + (h - dh) * focusY, dw, dh);
+}
+
+/**
+ * Chuỗi ảnh trong một khung: mỗi ảnh chiếm một phần bằng nhau của vòng video, phóng chậm
+ * (ảnh chẵn phóng vào, ảnh lẻ lùi ra) rồi hoà dần sang ảnh sau. Ảnh cuối hoà về ảnh đầu nên lặp liền mạch.
+ * offset: khung thứ mấy (các khung ghép ảnh lệch nhau để không trùng ảnh).
+ */
+function drawPhotos(ctx: CanvasRenderingContext2D, photos: NonNullable<LedPhoto>[], x: number, y: number, w: number, h: number, focusY: number, c: Clock, offset = 0) {
+  const n = photos.length;
+  if (!n) return false;
+  if (n === 1) {
+    drawCover(ctx, photos[0], x, y, w, h, focusY, 1.04 + 0.07 * (0.5 - 0.5 * Math.cos(TAU * c.P)), 0.015 * Math.sin(TAU * c.P));
+    return true;
+  }
+  const kb = (j: number, local: number) => ({ zoom: j % 2 ? 1.13 - 0.09 * local : 1.04 + 0.09 * local, pan: ((j % 3) - 1) * 0.016 * (local - 0.5) });
+  const seg = c.P * n;
+  const i = Math.floor(seg);
+  const local = seg - i;
+  const j = (i + offset) % n;
+  const jn = (i + 1 + offset) % n;
+  const a = kb(j, local);
+  drawCover(ctx, photos[j], x, y, w, h, focusY, a.zoom, a.pan);
+  const fade = clamp01((local - 0.8) / 0.2);
+  if (fade > 0) {
+    const b = kb(jn, 0);
+    ctx.save();
+    ctx.globalAlpha *= fade * fade * (3 - 2 * fade);
+    drawCover(ctx, photos[jn], x, y, w, h, focusY, b.zoom, b.pan);
+    ctx.restore();
+  }
+  return true;
 }
 
 /* ---------------- Nền & họa tiết ---------------- */
@@ -626,7 +662,63 @@ function arch(ctx: CanvasRenderingContext2D, b: Box) {
   ctx.closePath();
 }
 
-export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, data: LedData, opts: LedOptions, loopMs: number, photo: LedPhoto = null) {
+/** Ghép ảnh: ba khung polaroid xếp chồng, đung đưa nhẹ, mỗi khung tự chuyển ảnh. */
+function drawCollage(ctx: CanvasRenderingContext2D, r: Box, photos: NonNullable<LedPhoto>[], c: Clock, p: Palette, o: LedOptions, ink: Ink, mono: string, unitAll: number) {
+  const n = photos.length;
+  const slots =
+    n === 1
+      ? [{ dx: 0, dy: 0, s: 0.86, rot: -0.025 }]
+      : n === 2
+        ? [
+            { dx: -0.2, dy: -0.03, s: 0.74, rot: -0.07 },
+            { dx: 0.2, dy: 0.04, s: 0.74, rot: 0.055 },
+          ]
+        : [
+            { dx: -0.27, dy: -0.06, s: 0.64, rot: -0.1 },
+            { dx: 0.27, dy: 0.05, s: 0.64, rot: 0.085 },
+            { dx: 0, dy: 0.02, s: 0.76, rot: -0.02 },
+          ];
+  const paper = p.light ? "#fffdf9" : "#f7f2ea";
+  slots.forEach((sl, k) => {
+    const ch = r.h * sl.s;
+    const cw = Math.min(ch * 0.82, r.w * 0.62);
+    const b = cw * 0.055;
+    ctx.save();
+    ctx.translate(r.x + r.w / 2 + sl.dx * r.w, r.y + r.h / 2 + sl.dy * r.h);
+    ctx.rotate(sl.rot + 0.012 * wave(c, 0.07, k * 2.1));
+    ctx.shadowColor = "rgba(0,0,0,.32)";
+    ctx.shadowBlur = unitAll * 0.035;
+    ctx.shadowOffsetY = unitAll * 0.012;
+    ctx.fillStyle = paper;
+    ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
+    ctx.shadowColor = "transparent";
+    const px = -cw / 2 + b;
+    const py = -ch / 2 + b;
+    const pw = cw - b * 2;
+    const ph = ch - b * 4.2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px, py, pw, ph);
+    ctx.clip();
+    if (!drawPhotos(ctx, photos, px, py, pw, ph, o.photoY, c, k)) {
+      ctx.fillStyle = mix(p.bg[0], p.light ? "#ffffff" : "#000000", 0.25);
+      ctx.fillRect(px, py, pw, ph);
+      drawMonogram(ctx, 0, py + ph / 2, Math.min(pw, ph) * 0.3, mono, c, p, o, ink);
+    }
+    ctx.restore();
+    // Dòng viết tay ở chân khung (chỉ khung trước nhất)
+    if (k === slots.length - 1) {
+      ctx.fillStyle = mix(p.accent, "#000000", p.light ? 0.15 : 0.35);
+      fitFont(ctx, "Forever & Always", LED_FONTS[o.nameFont].css, b * 1.9, pw * 0.9);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Forever & Always", 0, py + ph + b * 1.6);
+    }
+    ctx.restore();
+  });
+}
+
+export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, data: LedData, opts: LedOptions, loopMs: number, photos: NonNullable<LedPhoto>[] = []) {
   const c: Clock = { t, loop: loopMs, P: loopMs > 0 ? fract(t / loopMs) : 0, L: loopMs / 1000 };
   const p = palette(opts);
   const unitAll = Math.min(W, H);
@@ -641,7 +733,9 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const mono = initials(data.groom, data.bride);
 
   // Màu chữ: trên ảnh nền luôn dùng chữ sáng
-  const onPhoto = opts.layout === "photo" && !!photo;
+  const hasPhoto = photos.length > 0;
+  const album = opts.layout === "album" && hasPhoto;
+  const onPhoto = (opts.layout === "photo" || opts.layout === "album") && hasPhoto;
   const ink: Ink = onPhoto
     ? { text: "#fffaf3", soft: "rgba(255,250,243,.84)", name: p.light ? "#fff6e6" : p.nameColor, accent: p.light ? mix(p.accent, "#ffffff", 0.45) : p.accent, metallic: p.metallic }
     : { text: p.text, soft: p.soft, name: p.nameColor, accent: p.accent, metallic: p.metallic };
@@ -650,14 +744,22 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   if (onPhoto) {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, W, H);
-    drawCover(ctx, photo!, 0, 0, W, H, opts.photoY, c);
+    drawPhotos(ctx, photos, 0, 0, W, H, opts.photoY, c);
     const shade = ctx.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, `rgba(0,0,0,${opts.photoDim * 0.55})`);
-    shade.addColorStop(0.5, `rgba(0,0,0,${opts.photoDim})`);
-    shade.addColorStop(1, `rgba(0,0,0,${Math.min(0.92, opts.photoDim * 1.25)})`);
+    if (album) {
+      // Ảnh là chính: chỉ làm tối phần dưới để đặt tên
+      shade.addColorStop(0, `rgba(0,0,0,${opts.photoDim * 0.15})`);
+      shade.addColorStop(0.45, "rgba(0,0,0,0)");
+      shade.addColorStop(0.72, `rgba(0,0,0,${opts.photoDim * 0.9})`);
+      shade.addColorStop(1, `rgba(0,0,0,${Math.min(0.92, opts.photoDim * 1.5)})`);
+    } else {
+      shade.addColorStop(0, `rgba(0,0,0,${opts.photoDim * 0.55})`);
+      shade.addColorStop(0.5, `rgba(0,0,0,${opts.photoDim})`);
+      shade.addColorStop(1, `rgba(0,0,0,${Math.min(0.92, opts.photoDim * 1.25)})`);
+    }
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = rgba(p.bg[1], 0.22);
+    ctx.fillStyle = rgba(p.bg[1], album ? 0.12 : 0.22);
     ctx.fillRect(0, 0, W, H);
   } else {
     drawBackground(ctx, W, H, c, p);
@@ -703,9 +805,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     ctx.save();
     shape();
     ctx.clip();
-    if (photo) {
-      drawCover(ctx, photo, pic.x, pic.y, pic.w, pic.h, opts.photoY, c);
-    } else {
+    if (!drawPhotos(ctx, photos, pic.x, pic.y, pic.w, pic.h, opts.photoY, c)) {
       const g = ctx.createLinearGradient(0, pic.y, 0, pic.y + pic.h);
       g.addColorStop(0, p.light ? mix(p.bg[0], "#ffffff", 0.5) : mix(p.bg[0], "#ffffff", 0.08));
       g.addColorStop(1, p.light ? p.bg[1] : mix(p.bg[1], "#000000", 0.2));
@@ -719,6 +819,17 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     ctx.strokeStyle = ink.accent;
     ctx.stroke();
     ctx.restore();
+  }
+
+  if (album) {
+    box = tallScreen ? { x: 0, y: H * 0.62, w: W, h: H * 0.38 } : { x: 0, y: H * (wideScreen ? 0.5 : 0.6), w: W, h: H * (wideScreen ? 0.5 : 0.4) };
+  }
+  if (opts.layout === "collage") {
+    const region: Box = tallScreen
+      ? { x: W * 0.04, y: H * 0.05, w: W * 0.92, h: H * 0.48 }
+      : { x: W * 0.04, y: H * 0.08, w: Math.min(W * 0.52, H * 1.25), h: H * 0.84 };
+    box = tallScreen ? { x: 0, y: region.y + region.h, w: W, h: H - region.y - region.h } : { x: region.x + region.w, y: 0, w: W - region.x - region.w, h: H };
+    drawCollage(ctx, region, photos, c, p, opts, ink, mono, unitAll);
   }
 
   // 3. Chữ
@@ -805,7 +916,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         },
       });
     }
-    if (data.time.trim()) {
+    if (data.time.trim() && !album) {
       rows.push({
         h: smallSize * 1.9,
         draw: (y) => {
@@ -817,7 +928,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         },
       });
     }
-    if (data.venue.trim()) {
+    if (data.venue.trim() && !album) {
       rows.push({
         h: smallSize * 1.9,
         draw: (y) => {
@@ -827,7 +938,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         },
       });
     }
-    if (data.message.trim()) {
+    if (data.message.trim() && !album) {
       rows.push({
         h: smallSize * 2.6,
         draw: (y) => {

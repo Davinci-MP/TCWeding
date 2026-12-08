@@ -50,6 +50,22 @@ export function SiteHeader({ dark = false }: { dark?: boolean }) {
                 {label}
               </Link>
             ))}
+            {/* Công cụ miễn phí: trước đây chỉ nằm trong Menu điện thoại nên màn hình rộng không thấy */}
+            <details className="group relative">
+              <summary className={`${link} flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden`}>
+                Công cụ
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="transition group-open:rotate-180" aria-hidden>
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </summary>
+              <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-700 shadow-xl">
+                {MORE_NAV.map(([href, label]) => (
+                  <Link key={href} href={href} className="block rounded-xl px-3 py-2.5 hover:bg-zinc-100">
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </details>
           </div>
           <details className="group relative xl:hidden">
             <summary className={`${link} flex min-h-11 cursor-pointer list-none items-center gap-1 [&::-webkit-details-marker]:hidden`}>
