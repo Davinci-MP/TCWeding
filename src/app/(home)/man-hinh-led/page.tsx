@@ -3,7 +3,7 @@ import { LedStudio } from "@/components/tools/LedStudio";
 
 export const metadata = {
   title: "Màn hình LED đám cưới miễn phí",
-  description: "Nhập tên cô dâu chú rể và ngày cưới, tải về video chiếu màn hình LED, TV hoặc máy chiếu ở tiệc cưới. Miễn phí, không cần đăng ký.",
+  description: "Tạo nền màn hình LED tiệc cưới: tên cô dâu chú rể, ảnh cưới, chữ lồng, 11 bảng màu và nhiều hiệu ứng. Tải video MP4 hoặc ảnh PNG đúng khổ màn hình. Miễn phí, không cần đăng ký.",
 };
 
 export default function LedPage() {
@@ -16,7 +16,7 @@ export default function LedPage() {
             Màn hình LED <em className="text-[#d8cdbf]">cho ngày cưới</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/70">
-            Nhập tên hai bạn và ngày cưới, chọn kiểu nền rồi tải video về. Gửi file cho nhà hàng để chiếu trên màn LED, TV hoặc máy chiếu ở sảnh tiệc.
+            Chọn một phong cách, thêm ảnh cưới, chỉnh màu, font chữ, khung viền và hiệu ứng theo ý hai bạn. Tải video lặp liền mạch hoặc ảnh PNG đúng khổ màn LED của nhà hàng.
           </p>
         </div>
       </section>
@@ -29,7 +29,7 @@ export default function LedPage() {
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-3">
           {[
             ["Gửi file cho nhà hàng", "Video là file MP4 (hoặc WebM trên một số trình duyệt), chép vào USB hoặc gửi qua Zalo cho bộ phận kỹ thuật của nhà hàng."],
-            ["Chọn đúng khổ màn hình", "Hỏi nhà hàng kích thước màn LED. Màn ngang thông thường dùng 16:9, màn dài sau sân khấu dùng 3:1."],
+            ["Chọn đúng khổ màn hình", "Hỏi nhà hàng độ phân giải màn LED. Màn ngang thông thường dùng 16:9, màn dài sau sân khấu dùng 3:1; màn có kích thước lạ thì tự nhập số điểm ảnh."],
             ["Đã có thiệp mời online?", "Dùng cùng tên và ngày cưới trên thiệp để khách nhận ra ngay khi bước vào sảnh."],
           ].map(([title, body]) => (
             <div key={title}>
