@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Icon, type IconName } from "./icons";
 import { isImmersive, Marquee, useMode, type ViewMode } from "./motion";
 import { Img, useLayout } from "./parts";
+import { contrastRatio } from "./palettes";
 import type { LayoutFamily } from "./registry";
 import { getTrackUrl, silentUrl } from "./music/synth";
 import type { MusicSource } from "./music/tracks";
@@ -732,6 +733,7 @@ export function GateFold({
   bride,
   dateText,
   guestName,
+  tone,
   onOpen,
 }: {
   monogram: string;
@@ -739,6 +741,8 @@ export function GateFold({
   bride: string;
   dateText: string;
   guestName?: string;
+  /** Màu nhấn trên nền đầu thiệp và màu chữ trên con dấu, đã chọn đủ tương phản (xem gateTone). */
+  tone: { accent: string; on: string };
   onOpen: () => void;
 }) {
   const [phase, setPhase] = useState<"closed" | "opening" | "gone">("closed");
@@ -767,51 +771,92 @@ export function GateFold({
     "absolute inset-y-0 w-1/2 bg-[var(--hero-bg)] transition-transform duration-[1400ms] ease-[cubic-bezier(.7,0,.2,1)] motion-reduce:duration-0";
   const paper = {
     backgroundImage:
-      "radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 2px, transparent 2px 4px)",
+      "radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.10), transparent 60%), radial-gradient(90% 60% at 50% 110%, rgba(0,0,0,.18), transparent 70%), repeating-linear-gradient(0deg, rgba(0,0,0,.022) 0 1px, transparent 1px 3px)",
   };
+  const rise = (ms: number) => ({ animationDelay: `${ms}ms` });
+  // Tên dài thu nhỏ cả cụm tên cho vừa một dòng mỗi người
+  const fit = Math.min(1, 12 / Math.max(groom.length, bride.length, 1));
+  const rule = <span className="h-px w-10 bg-[var(--gate-accent)] opacity-60" aria-hidden />;
 
   return (
-    <div className="fixed inset-0 z-[60] text-[var(--hero-text)] [perspective:2200px]" role="dialog" aria-label="Thiệp mời">
-      <div
-        className={`${panel} left-0 origin-left border-r border-[var(--primary)]/40 ${phase === "opening" ? "[transform:rotateY(-105deg)]" : ""}`}
-        style={paper}
-      >
-        <div className="absolute inset-4 border border-[var(--primary)]/30 border-r-0" />
+    <div
+      className="fixed inset-0 z-[60] text-[var(--hero-text)] [perspective:2200px]"
+      role="dialog"
+      aria-label="Thiệp mời"
+      style={{ "--gate-accent": tone.accent, "--gate-on": tone.on } as React.CSSProperties}
+    >
+      <div className={`${panel} left-0 origin-left ${phase === "opening" ? "[transform:rotateY(-105deg)]" : ""}`} style={paper}>
+        <div className="absolute inset-y-4 left-4 right-0 border border-r-0 border-[var(--gate-accent)]/45" />
+        <div className="absolute inset-y-[22px] left-[22px] right-0 border border-r-0 border-[var(--gate-accent)]/20" />
       </div>
-      <div
-        className={`${panel} right-0 origin-right border-l border-[var(--primary)]/40 ${phase === "opening" ? "[transform:rotateY(105deg)]" : ""}`}
-        style={paper}
-      >
-        <div className="absolute inset-4 border border-[var(--primary)]/30 border-l-0" />
+      <div className={`${panel} right-0 origin-right ${phase === "opening" ? "[transform:rotateY(105deg)]" : ""}`} style={paper}>
+        <div className="absolute inset-y-4 left-0 right-4 border border-l-0 border-[var(--gate-accent)]/45" />
+        <div className="absolute inset-y-[22px] left-0 right-[22px] border border-l-0 border-[var(--gate-accent)]/20" />
       </div>
+      {/* Đường gấp giữa hai cánh thiệp */}
+      <div className={`pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-[var(--gate-accent)]/35 to-transparent transition-opacity duration-300 ${phase === "opening" ? "opacity-0" : ""}`} aria-hidden />
 
-      <div className={`absolute inset-0 flex flex-col items-center justify-center px-8 text-center transition duration-500 ${phase === "opening" ? "scale-95 opacity-0" : ""}`}>
-        <p className="tpl-rise text-[11px] uppercase tracking-[0.5em] opacity-80">Thiệp mời cưới</p>
-        <p className="tpl-heading tpl-rise mt-6 text-4xl leading-tight [animation-delay:.15s] @3xl:text-5xl">
-          {groom}
-          <span className="tpl-script mx-3 text-[var(--primary)]">&</span>
-          {bride}
+      <div
+        className={`absolute inset-0 flex flex-col items-center justify-center overflow-y-auto px-10 py-12 text-center transition duration-500 ${phase === "opening" ? "scale-95 opacity-0" : ""}`}
+      >
+        <p className="tpl-rise text-[11px] uppercase tracking-[0.42em] opacity-75" style={rise(0)}>
+          Thiệp mời cưới
         </p>
-        <p className="tpl-rise mt-3 text-sm tracking-[0.3em] opacity-80 [animation-delay:.3s]">{dateText}</p>
+        <div className="tpl-rise mt-5 flex items-center gap-3 text-[var(--gate-accent)]" style={rise(120)} aria-hidden>
+          {rule}
+          <span className="h-1.5 w-1.5 rotate-45 bg-current" />
+          {rule}
+        </div>
+
+        <h2 className="tpl-heading mt-6 flex max-w-full flex-col items-center leading-[1.05]" style={{ fontSize: `calc(clamp(2.1rem, 9.5vw, 3.6rem) * ${fit.toFixed(3)})` }}>
+          <span className="tpl-rise tpl-gate-name max-w-full" style={rise(220)}>
+            {groom}
+          </span>
+          <span className="tpl-script tpl-rise my-1 text-[0.8em] leading-none text-[var(--gate-accent)]" style={rise(380)}>
+            &amp;
+          </span>
+          <span className="tpl-rise tpl-gate-name max-w-full" style={rise(520)}>
+            {bride}
+          </span>
+        </h2>
+
+        {dateText && (
+          <p className="tpl-rise mt-6 flex items-center gap-3 text-sm tracking-[0.32em] opacity-85" style={rise(680)}>
+            {rule}
+            <span className="tabular-nums">{dateText}</span>
+            {rule}
+          </p>
+        )}
 
         <button
           type="button"
           onClick={open}
           aria-label="Mở thiệp"
-          className="tpl-seal group relative mt-12 flex h-28 w-28 cursor-pointer items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)] shadow-[0_20px_50px_-15px_rgba(0,0,0,.6)] transition duration-300 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--primary)]"
+          className="tpl-seal tpl-rise group relative mt-10 flex h-[6.5rem] w-[6.5rem] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--gate-accent)] text-[var(--gate-on)] shadow-[0_18px_40px_-14px_rgba(0,0,0,.65),inset_0_2px_6px_rgba(255,255,255,.35),inset_0_-6px_14px_rgba(0,0,0,.25)] transition duration-300 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gate-accent)]"
+          style={{ ...rise(820), "--primary": tone.accent } as React.CSSProperties}
         >
-          <span className="absolute inset-2 rounded-full border border-dashed border-current opacity-50" />
-          <span className="tpl-script text-4xl">{monogram}</span>
+          <span className="absolute inset-[7px] rounded-full border border-current opacity-45" aria-hidden />
+          <span className="absolute inset-[11px] rounded-full border border-dashed border-current opacity-30" aria-hidden />
+          <span className="tpl-script relative text-[2.1rem] leading-none">{monogram}</span>
         </button>
-        <p className="mt-5 text-xs uppercase tracking-[0.35em] opacity-70">Chạm vào con dấu để mở</p>
+        <p className="tpl-rise mt-4 text-[11px] uppercase tracking-[0.3em] opacity-70" style={rise(900)}>
+          Chạm vào con dấu để mở
+        </p>
 
         {guestName && (
-          <div className="tpl-rise mt-10 [animation-delay:.45s]">
-            <p className="text-[11px] uppercase tracking-[0.4em] opacity-60">Thân gửi</p>
-            <p className="tpl-heading mt-1 text-2xl">{guestName}</p>
+          <div className="tpl-rise mt-9 w-full max-w-xs border-y border-[var(--gate-accent)]/35 py-3" style={rise(1000)}>
+            <p className="text-[10px] uppercase tracking-[0.36em] opacity-65">Thân gửi</p>
+            <p className="tpl-heading mt-1 text-[1.4rem] leading-snug">{guestName}</p>
           </div>
         )}
       </div>
     </div>
   );
+}
+
+/** Màu nhấn của màn mở thiệp: màu chủ đạo nếu nổi trên nền đầu thiệp, không thì màu phụ, cuối cùng là màu chữ. */
+export function gateTone(primary: string, accent: string, heroBg: string, heroText: string) {
+  const accentColor = [primary, accent, heroText].find((x) => /^#[0-9a-f]{6}$/i.test(x) && contrastRatio(x, heroBg) >= 2.6) ?? heroText;
+  const on = [heroBg, "#ffffff", "#1f1a17"].reduce((best, x) => (contrastRatio(x, accentColor) > contrastRatio(best, accentColor) ? x : best));
+  return { accent: accentColor, on };
 }

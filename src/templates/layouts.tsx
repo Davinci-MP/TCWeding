@@ -247,7 +247,7 @@ export function RomanticStory({ tpl, data }: P) {
 export function HeritageCouple({ tpl, data }: P) {
   return (
     <Section id="co-dau-chu-re" tone="surface">
-      <SectionTitle tpl={tpl} eyebrow="Tân lang & Tân nương" title="Cô dâu · Chú rể" />
+      <SectionTitle tpl={tpl} eyebrow="Tân lang & Tân nương" title={"Cô dâu · Chú rể"} />
       <div className="grid gap-8 @2xl:grid-cols-2">
         {people(data).map(({ role, p, son }, i) => (
           <Reveal key={role} variant={i ? "right" : "left"}>

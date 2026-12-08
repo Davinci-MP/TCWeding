@@ -520,3 +520,23 @@ html[data-fullview] [data-site-chrome] {
   margin-right: -0.375rem;
   cursor: pointer;
 }
+
+/* ---- Trau chuốt chữ cho mọi mẫu thiệp ---- */
+/* Tiêu đề, dòng chữ in hoa: chia dòng cân đối, không để một chữ lẻ loi ở dòng cuối */
+.tpl-root :is(h1, h2, h3, blockquote, .uppercase) {
+  text-wrap: balance;
+}
+.tpl-root :is(p, li, dd) {
+  text-wrap: pretty;
+}
+/* Không ngắt giữa tên ("Thành / Công"); tên quá dài thì useFitHeroNames thu nhỏ cả dòng */
+.tpl-root header h1 [data-tf$=".name"],
+.tpl-gate-name {
+  white-space: nowrap;
+}
+/* Chữ in hoa giãn rộng (0.3–0.5em) trên điện thoại làm dòng vỡ thành nhiều mảnh: thu bớt khoảng giãn */
+@container (max-width: 480px) {
+  .tpl-root :is(p, span, h2, h3).uppercase:is([class*="tracking-[0.3"], [class*="tracking-[0.4"], [class*="tracking-[0.5"]) {
+    letter-spacing: 0.22em;
+  }
+}

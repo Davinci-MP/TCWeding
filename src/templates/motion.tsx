@@ -193,7 +193,8 @@ export function FallingEffect({ kind, color }: { kind: Exclude<EffectKind, "">; 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
-    const count = kind === "stars" ? 46 : kind === "gold" ? 34 : 22;
+    // Ít hạt, mờ nhẹ: làm nền cho thiệp chứ không che chữ
+    const count = kind === "stars" ? 46 : kind === "gold" ? 22 : 13;
     const palette =
       kind === "snow"
         ? ["#ffffff"]
@@ -207,12 +208,12 @@ export function FallingEffect({ kind, color }: { kind: Exclude<EffectKind, "">; 
     const spawn = (initial: boolean): Particle => ({
       x: Math.random() * w,
       y: initial ? Math.random() * h : -20,
-      r: kind === "stars" ? Math.random() * 1.6 + 0.4 : kind === "gold" ? Math.random() * 2.2 + 0.8 : Math.random() * 6 + 5,
+      r: kind === "stars" ? Math.random() * 1.6 + 0.4 : kind === "gold" ? Math.random() * 1.8 + 0.7 : Math.random() * 5 + 5,
       vx: (Math.random() - 0.5) * 0.4,
-      vy: kind === "stars" ? 0 : Math.random() * 0.5 + 0.35,
+      vy: kind === "stars" ? 0 : Math.random() * 0.4 + 0.3,
       rot: Math.random() * Math.PI * 2,
       vr: (Math.random() - 0.5) * 0.02,
-      a: Math.random() * 0.5 + 0.35,
+      a: kind === "stars" ? Math.random() * 0.5 + 0.35 : Math.random() * 0.3 + 0.28,
       c: palette[Math.floor(Math.random() * palette.length)],
     });
     const ps = Array.from({ length: count }, () => spawn(true));
@@ -250,10 +251,19 @@ export function FallingEffect({ kind, color }: { kind: Exclude<EffectKind, "">; 
           ctx.bezierCurveTo(4, -10, 8, -4, 0, 3);
           ctx.fill();
         } else {
-          // cánh hoa / lá: hình elip lệch
+          // cánh hoa / lá: hình giọt nước, lật nhẹ như đang rơi xoay trong gió
           ctx.globalAlpha = p.a;
+          ctx.scale(0.35 + 0.65 * Math.abs(Math.cos(t / 55 + p.x / 40)), 1);
+          const r = p.r;
+          const wd = r * (kind === "leaves" ? 0.42 : 0.62);
+          const g = ctx.createLinearGradient(0, -r, 0, r);
+          g.addColorStop(0, p.c);
+          g.addColorStop(1, "rgba(255,255,255,0.65)");
+          ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.ellipse(0, 0, p.r * (kind === "leaves" ? 0.45 : 0.6), p.r, 0, 0, Math.PI * 2);
+          ctx.moveTo(0, -r);
+          ctx.bezierCurveTo(wd, -r * 0.55, wd, r * 0.45, 0, r);
+          ctx.bezierCurveTo(-wd, r * 0.45, -wd, -r * 0.55, 0, -r);
           ctx.fill();
         }
         ctx.restore();
