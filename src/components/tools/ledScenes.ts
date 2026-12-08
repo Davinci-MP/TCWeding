@@ -1,7 +1,9 @@
 /**
  * Cảnh động cho Màn hình LED đám cưới. Mọi thứ là hàm của thời gian t, nên bản xem trước
- * và video tải về giống hệt nhau.
+ * và video tải về giống hệt nhau. Mọi chuyển động lặp đúng số vòng nguyên trong một vòng video,
+ * nên khi máy chiếu phát lặp lại không có chỗ giật.
  */
+import { initials } from "@/lib/invitation";
 import { clamp01, easeOut, fitFont, formatViDate } from "@/lib/videoRecorder";
 
 export type LedData = {
@@ -9,121 +11,331 @@ export type LedData = {
   groom: string;
   bride: string;
   date: string; // yyyy-mm-dd
+  time: string;
   venue: string;
+  message: string;
 };
 
-export type LedThemeId = "ruou-vang" | "dem-sao" | "hoa-hong" | "song-hy";
+/* ---------------- Bảng màu ---------------- */
+
+export type LedThemeId =
+  | "ruou-vang"
+  | "song-hy"
+  | "champagne"
+  | "ngoc-luc-bao"
+  | "dem-sao"
+  | "art-deco"
+  | "hoa-hong"
+  | "xanh-sage"
+  | "lavender"
+  | "hoang-hon"
+  | "bien-xanh";
+
+export type LedEffect = "dust" | "stars" | "petals" | "leaves" | "bokeh" | "hearts" | "confetti" | "none";
 
 type Theme = {
   name: string;
   note: string;
   bg: [string, string];
   text: string;
-  soft: string;
-  gold: boolean;
-  particles: "dust" | "stars" | "petals";
-  swatch: [string, string];
+  /** Màu tên đôi (mặc định = text). */
+  name2?: string;
+  accent: string;
+  metallic: boolean;
+  light: boolean;
+  effect: LedEffect;
+  /** Màu hạt hiệu ứng (cánh hoa, lá…). */
+  particle: string;
+  motif?: "hy" | "deco";
 };
 
 export const LED_THEMES: Record<LedThemeId, Theme> = {
-  "ruou-vang": { name: "Rượu vang", note: "Nền đỏ rượu, bụi vàng bay lên", bg: ["#5a1a24", "#16060a"], text: "#f4e3c1", soft: "rgba(244,227,193,.7)", gold: true, particles: "dust", swatch: ["#5a1a24", "#d9b26a"] },
-  "dem-sao": { name: "Đêm sao", note: "Xanh đêm, sao lấp lánh", bg: ["#13234a", "#03060f"], text: "#eef1f8", soft: "rgba(238,241,248,.65)", gold: false, particles: "stars", swatch: ["#13234a", "#eef1f8"] },
-  "hoa-hong": { name: "Hoa hồng", note: "Hồng phấn, cánh hoa rơi", bg: ["#fbefea", "#ecc9c1"], text: "#7b2d26", soft: "rgba(123,45,38,.7)", gold: false, particles: "petals", swatch: ["#f4d9d2", "#7b2d26"] },
-  "song-hy": { name: "Song Hỷ", note: "Đỏ truyền thống, chữ Hỷ vàng", bg: ["#a51f1f", "#4d0808"], text: "#f6dc9a", soft: "rgba(246,220,154,.75)", gold: true, particles: "dust", swatch: ["#a51f1f", "#f6dc9a"] },
+  "ruou-vang": { name: "Rượu vang", note: "Đỏ rượu, ánh vàng", bg: ["#5a1a24", "#16060a"], text: "#f4e3c1", accent: "#d9b26a", metallic: true, light: false, effect: "dust", particle: "#ffd68c" },
+  "song-hy": { name: "Song Hỷ", note: "Đỏ truyền thống, chữ Hỷ", bg: ["#a51f1f", "#4d0808"], text: "#f6dc9a", accent: "#f0c75e", metallic: true, light: false, effect: "dust", particle: "#ffd68c", motif: "hy" },
+  champagne: { name: "Champagne", note: "Ngà, nhũ vàng", bg: ["#fdf9f1", "#eadcc2"], text: "#5b4a32", name2: "#9a7535", accent: "#b08d4a", metallic: true, light: true, effect: "bokeh", particle: "#d9b779" },
+  "ngoc-luc-bao": { name: "Ngọc lục bảo", note: "Xanh ngọc, viền vàng", bg: ["#125443", "#03140f"], text: "#f1e4c4", accent: "#d4af6a", metallic: true, light: false, effect: "dust", particle: "#ffd68c" },
+  "dem-sao": { name: "Đêm sao", note: "Xanh đêm, sao lấp lánh", bg: ["#13234a", "#03060f"], text: "#eef1f8", accent: "#c9d4ee", metallic: false, light: false, effect: "stars", particle: "#ffffff" },
+  "art-deco": { name: "Art Deco", note: "Đen huyền, tia vàng", bg: ["#1c1a17", "#000000"], text: "#ecdcb0", accent: "#c9a45c", metallic: true, light: false, effect: "confetti", particle: "#e2c27a", motif: "deco" },
+  "hoa-hong": { name: "Hoa hồng", note: "Hồng phấn, cánh hoa", bg: ["#fcf1ec", "#ecc9c1"], text: "#7b2d26", accent: "#b0625a", metallic: false, light: true, effect: "petals", particle: "#e6909a" },
+  "xanh-sage": { name: "Vườn xanh", note: "Xanh lá dịu, lá bay", bg: ["#f1f4ec", "#cbd8c4"], text: "#34472f", accent: "#7b9270", metallic: false, light: true, effect: "leaves", particle: "#8fae7f" },
+  lavender: { name: "Oải hương", note: "Tím nhạt, mơ màng", bg: ["#f3eff9", "#d2c6e8"], text: "#45365f", accent: "#8b76b5", metallic: false, light: true, effect: "petals", particle: "#b39ddb" },
+  "hoang-hon": { name: "Hoàng hôn", note: "Cam hồng ấm áp", bg: ["#f4a582", "#5b2a4e"], text: "#fff4ea", accent: "#ffd8a8", metallic: false, light: false, effect: "bokeh", particle: "#ffe2c0" },
+  "bien-xanh": { name: "Biển xanh", note: "Xanh biển, trắng tinh", bg: ["#235a8a", "#0a1d33"], text: "#f2f6fa", accent: "#a9c9e8", metallic: false, light: false, effect: "bokeh", particle: "#d6e8f7" },
 };
 
-export type LedRatio = "16:9" | "3:1" | "9:16";
-export const LED_SIZES: Record<LedRatio, { w: number; h: number; label: string; hint: string }> = {
+export const LED_EFFECTS: Record<LedEffect, string> = {
+  dust: "Bụi vàng bay",
+  stars: "Sao lấp lánh",
+  petals: "Cánh hoa rơi",
+  leaves: "Lá bay",
+  bokeh: "Đốm sáng mờ",
+  hearts: "Trái tim",
+  confetti: "Kim tuyến",
+  none: "Không",
+};
+
+/* ---------------- Bố cục, chữ, khung ---------------- */
+
+export type LedLayout = "classic" | "monogram" | "split" | "photo" | "arch";
+export const LED_LAYOUTS: Record<LedLayout, { name: string; note: string }> = {
+  classic: { name: "Cổ điển", note: "Tên lớn ở giữa" },
+  monogram: { name: "Chữ lồng", note: "Vòng chữ cái đầu tên" },
+  arch: { name: "Khung vòm", note: "Ảnh trong khung vòm" },
+  split: { name: "Ảnh & tên", note: "Ảnh một bên, chữ một bên" },
+  photo: { name: "Ảnh nền", note: "Ảnh cưới phủ kín màn" },
+};
+
+export type LedFontId = "cormorant" | "playfair" | "great-vibes" | "allura" | "dancing" | "charm" | "alex-brush";
+export const LED_FONTS: Record<LedFontId, { name: string; family: string; css: (s: number) => string; scale: number }> = {
+  cormorant: { name: "Cormorant", family: "Cormorant Garamond", css: (s) => `italic 500 ${s}px "Cormorant Garamond", Georgia, serif`, scale: 1 },
+  playfair: { name: "Playfair", family: "Playfair Display", css: (s) => `italic 400 ${s}px "Playfair Display", Georgia, serif`, scale: 0.86 },
+  "great-vibes": { name: "Great Vibes", family: "Great Vibes", css: (s) => `400 ${s}px "Great Vibes", cursive`, scale: 1.08 },
+  allura: { name: "Allura", family: "Allura", css: (s) => `400 ${s}px "Allura", cursive`, scale: 1.12 },
+  "alex-brush": { name: "Alex Brush", family: "Alex Brush", css: (s) => `400 ${s}px "Alex Brush", cursive`, scale: 1.05 },
+  dancing: { name: "Dancing Script", family: "Dancing Script", css: (s) => `600 ${s}px "Dancing Script", cursive`, scale: 0.9 },
+  charm: { name: "Charm", family: "Charm", css: (s) => `700 ${s}px "Charm", cursive`, scale: 0.88 },
+};
+
+export type LedSubFont = "sans" | "serif";
+export type LedFrame = "none" | "line" | "deco" | "floral";
+export const LED_FRAMES: Record<LedFrame, string> = { none: "Không viền", line: "Viền kép mảnh", deco: "Góc Art Deco", floral: "Dây hoa ở góc" };
+
+export type LedIntro = "rise" | "write" | "glow" | "none";
+export const LED_INTROS: Record<LedIntro, string> = { rise: "Hiện dần", write: "Nét viết", glow: "Sáng dần", none: "Luôn hiện" };
+
+export type LedOptions = {
+  theme: LedThemeId;
+  layout: LedLayout;
+  nameFont: LedFontId;
+  subFont: LedSubFont;
+  effect: LedEffect | "auto";
+  density: number; // 0.4 – 2
+  textScale: number; // 0.8 – 1.25
+  intro: LedIntro;
+  frame: LedFrame;
+  custom: { on: boolean; bg: string; bg2: string; text: string; accent: string };
+  photoY: number; // 0 – 1, vị trí cắt ảnh theo chiều dọc
+  photoDim: number; // 0.2 – 0.8, độ tối lớp phủ khi dùng ảnh nền
+};
+
+export const DEFAULT_OPTIONS: LedOptions = {
+  theme: "ruou-vang",
+  layout: "classic",
+  nameFont: "cormorant",
+  subFont: "sans",
+  effect: "auto",
+  density: 1,
+  textScale: 1,
+  intro: "rise",
+  frame: "line",
+  custom: { on: false, bg: "#5a1a24", bg2: "#16060a", text: "#f4e3c1", accent: "#d9b26a" },
+  photoY: 0.35,
+  photoDim: 0.5,
+};
+
+/** Kiểu gợi ý: phối sẵn màu, bố cục, font, khung và hiệu ứng. */
+export const LED_PRESETS: { id: string; name: string; opts: Partial<LedOptions> }[] = [
+  { id: "vang-co-dien", name: "Rượu vang cổ điển", opts: { theme: "ruou-vang", layout: "classic", nameFont: "cormorant", frame: "line", effect: "auto", intro: "rise" } },
+  { id: "song-hy", name: "Song Hỷ truyền thống", opts: { theme: "song-hy", layout: "classic", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
+  { id: "champagne", name: "Champagne chữ lồng", opts: { theme: "champagne", layout: "monogram", nameFont: "great-vibes", frame: "line", effect: "auto", intro: "write" } },
+  { id: "vuon-xanh", name: "Vườn xanh khung vòm", opts: { theme: "xanh-sage", layout: "arch", nameFont: "allura", frame: "floral", effect: "auto", intro: "rise" } },
+  { id: "dem-sao", name: "Đêm sao lãng mạn", opts: { theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "write" } },
+  { id: "art-deco", name: "Art Deco sang trọng", opts: { theme: "art-deco", layout: "monogram", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
+  { id: "hoa-hong", name: "Hoa hồng & ảnh cưới", opts: { theme: "hoa-hong", layout: "split", nameFont: "alex-brush", frame: "floral", effect: "auto", intro: "rise" } },
+  { id: "dien-anh", name: "Ảnh nền điện ảnh", opts: { theme: "ngoc-luc-bao", layout: "photo", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
+];
+
+/* ---------------- Khổ màn hình ---------------- */
+
+export type LedRatio = "16:9" | "3:1" | "9:16" | "4:3" | "21:9" | "custom";
+export const LED_SIZES: Record<Exclude<LedRatio, "custom">, { w: number; h: number; label: string; hint: string }> = {
   "16:9": { w: 1920, h: 1080, label: "16:9 · Full HD", hint: "Màn LED, TV, máy chiếu thông thường" },
   "3:1": { w: 2400, h: 800, label: "3:1 · Màn dài", hint: "Màn LED ngang dài sau sân khấu" },
+  "21:9": { w: 2560, h: 1080, label: "21:9 · Màn rộng", hint: "Màn LED rộng ở sảnh lớn" },
+  "4:3": { w: 1440, h: 1080, label: "4:3 · Máy chiếu cũ", hint: "Máy chiếu, màn hình đời cũ" },
   "9:16": { w: 1080, h: 1920, label: "9:16 · Màn đứng", hint: "Standee điện tử, màn đứng ở cổng" },
 };
 
-type Particle = { x: number; y: number; r: number; speed: number; phase: number; spin: number };
+/* ---------------- Tiện ích màu ---------------- */
 
+function rgb(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.replace(/./g, "$&$&") : h.slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+const rgba = (hex: string, a: number) => `rgba(${rgb(hex).join(",")},${a})`;
+function mix(a: string, b: string, t: number) {
+  const x = rgb(a);
+  const y = rgb(b);
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+function luminance(hex: string) {
+  const [r, g, b] = rgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Bảng màu cuối cùng sau khi áp màu tự chọn. */
+type Palette = Theme & { soft: string; nameColor: string };
+function palette(o: LedOptions): Palette {
+  const base = LED_THEMES[o.theme];
+  const t: Theme = o.custom.on
+    ? {
+        ...base,
+        bg: [o.custom.bg, o.custom.bg2],
+        text: o.custom.text,
+        name2: undefined,
+        accent: o.custom.accent,
+        light: luminance(mix(o.custom.bg, o.custom.bg2, 0.5)) > 0.45,
+        particle: mix(o.custom.accent, "#ffffff", 0.25),
+      }
+    : base;
+  return { ...t, soft: rgba(t.text, 0.74), nameColor: t.name2 ?? t.text };
+}
+
+/* ---------------- Thời gian lặp liền mạch ---------------- */
+
+type Clock = { P: number; L: number; t: number; loop: number };
+const TAU = Math.PI * 2;
+const fract = (x: number) => x - Math.floor(x);
+/** Số vòng nguyên gần với tần số mong muốn trong một vòng video. */
+const cycles = (c: Clock, hz: number) => Math.max(1, Math.round(hz * c.L));
+const wave = (c: Clock, hz: number, ph = 0) => Math.sin(TAU * cycles(c, hz) * c.P + ph);
+const travel = (c: Clock, rate: number, offset: number) => fract(offset + cycles(c, rate) * c.P);
+
+type Particle = { x: number; y: number; r: number; speed: number; phase: number; spin: number };
 function rng(seed: number) {
   return () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
 }
-
 const cache = new Map<string, Particle[]>();
 function particles(kind: string, count: number) {
   const key = `${kind}-${count}`;
   let list = cache.get(key);
   if (!list) {
-    const r = rng(kind.length * 7919 + count);
-    list = Array.from({ length: count }, () => ({ x: r(), y: r(), r: r(), speed: 0.4 + r() * 0.8, phase: r() * Math.PI * 2, spin: r() - 0.5 }));
+    const r = rng(kind.length * 7919 + count * 31);
+    list = Array.from({ length: count }, () => ({ x: r(), y: r(), r: r(), speed: 0.5 + r() * 0.8, phase: r() * TAU, spin: r() - 0.5 }));
     cache.set(key, list);
   }
   return list;
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, th: Theme) {
+/* ---------------- Ảnh ---------------- */
+
+export type LedPhoto = (CanvasImageSource & { width: number; height: number }) | null;
+
+/** Vẽ ảnh phủ kín khung (như object-fit: cover), phóng chậm qua lại trong mỗi vòng. */
+function drawCover(ctx: CanvasRenderingContext2D, img: NonNullable<LedPhoto>, x: number, y: number, w: number, h: number, focusY: number, c: Clock) {
+  const zoom = 1.04 + 0.07 * (0.5 - 0.5 * Math.cos(TAU * c.P));
+  const s = Math.max(w / img.width, h / img.height) * zoom;
+  const dw = img.width * s;
+  const dh = img.height * s;
+  const pan = 0.015 * Math.sin(TAU * c.P) * w;
+  ctx.drawImage(img, x + (w - dw) / 2 + pan, y + (h - dh) * focusY, dw, dh);
+}
+
+/* ---------------- Nền & họa tiết ---------------- */
+
+function drawBackground(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, p: Palette) {
   const g = ctx.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.hypot(W, H) * 0.62);
-  g.addColorStop(0, th.bg[0]);
-  g.addColorStop(1, th.bg[1]);
+  g.addColorStop(0, p.bg[0]);
+  g.addColorStop(1, p.bg[1]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-
-  // Quầng sáng trôi chậm
-  const s = t / 1000;
-  const glowX = W * (0.5 + 0.28 * Math.sin(s * 0.25));
-  const glow = ctx.createRadialGradient(glowX, H * 0.35, 0, glowX, H * 0.35, Math.max(W, H) * 0.45);
-  glow.addColorStop(0, th.particles === "petals" ? "rgba(255,255,255,.45)" : th.gold ? "rgba(255,210,140,.16)" : "rgba(140,170,255,.14)");
+  // Quầng sáng trôi chậm qua lại
+  const gx = W * (0.5 + 0.28 * Math.sin(TAU * c.P));
+  const glow = ctx.createRadialGradient(gx, H * 0.35, 0, gx, H * 0.35, Math.max(W, H) * 0.45);
+  glow.addColorStop(0, p.light ? "rgba(255,255,255,.5)" : rgba(p.accent, 0.15));
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 }
 
-function drawSongHy(ctx: CanvasRenderingContext2D, W: number, H: number, t: number) {
-  const size = Math.min(W, H) * 0.95;
-  ctx.save();
-  ctx.globalAlpha = 0.09 + 0.02 * Math.sin(t / 900);
-  ctx.fillStyle = "#f6dc9a";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = `${size}px "Noto Serif CJK SC", "Microsoft YaHei", "PingFang SC", serif`;
-  ctx.fillText("囍", W / 2, H / 2 + size * 0.04);
-  ctx.restore();
-}
-
-function drawParticles(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, th: Theme) {
-  const s = t / 1000;
-  const unit = Math.min(W, H);
-  if (th.particles === "dust") {
-    for (const p of particles("dust", 90)) {
-      const y = (((p.y - s * 0.035 * p.speed) % 1) + 1) % 1;
-      const x = p.x + 0.015 * Math.sin(s * 0.8 + p.phase);
-      const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(s * 2 * p.speed + p.phase));
-      const r = unit * (0.0015 + p.r * 0.004);
+function drawMotif(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, p: Palette) {
+  if (p.motif === "hy") {
+    const size = Math.min(W, H) * 0.95;
+    ctx.save();
+    ctx.globalAlpha = 0.085 + 0.02 * wave(c, 0.18);
+    ctx.fillStyle = p.accent;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `${size}px "Noto Serif CJK SC", "Microsoft YaHei", "PingFang SC", serif`;
+    ctx.fillText("囍", W / 2, H / 2 + size * 0.04);
+    ctx.restore();
+  } else if (p.motif === "deco") {
+    // Tia nắng Art Deco xoay rất chậm; mẫu lặp mỗi 2π/n nên quay đúng số nấc nguyên là liền mạch
+    const n = 36;
+    const R = Math.hypot(W, H);
+    ctx.save();
+    ctx.translate(W / 2, H * 1.05);
+    ctx.rotate((TAU / n) * c.P * 2);
+    ctx.fillStyle = rgba(p.accent, 0.05);
+    for (let i = 0; i < n; i++) {
+      ctx.rotate(TAU / n);
       ctx.beginPath();
-      ctx.fillStyle = `rgba(255,214,140,${a * Math.sin(y * Math.PI)})`;
-      ctx.arc(x * W, y * H, r, 0, Math.PI * 2);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-R * 0.03, -R);
+      ctx.lineTo(R * 0.03, -R);
+      ctx.closePath();
       ctx.fill();
     }
-  } else if (th.particles === "stars") {
-    for (const p of particles("stars", 140)) {
-      const a = Math.pow(0.5 + 0.5 * Math.sin(s * 1.6 * p.speed + p.phase), 3);
-      const r = unit * (0.0008 + p.r * 0.0026);
+    ctx.restore();
+  }
+}
+
+function petalPath(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.bezierCurveTo(r * 0.95, -r * 0.55, r * 0.7, r * 0.75, 0, r);
+  ctx.bezierCurveTo(-r * 0.7, r * 0.75, -r * 0.95, -r * 0.55, 0, -r);
+}
+function heartPath(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.35);
+  ctx.bezierCurveTo(-r * 1.1, -r * 0.35, -r * 0.45, -r * 1.05, 0, -r * 0.45);
+  ctx.bezierCurveTo(r * 0.45, -r * 1.05, r * 1.1, -r * 0.35, 0, r * 0.35);
+}
+
+function drawEffect(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, p: Palette, effect: LedEffect, density: number) {
+  const unit = Math.min(W, H);
+  const n = (base: number) => Math.max(1, Math.round(base * density));
+  ctx.save();
+  if (effect === "dust") {
+    for (const q of particles("dust", n(90))) {
+      const y = 1 - travel(c, 0.035 * q.speed, q.y);
+      const x = q.x + 0.015 * wave(c, 0.13 * q.speed, q.phase);
+      const a = 0.25 + 0.55 * (0.5 + 0.5 * wave(c, 0.3 * q.speed, q.phase));
       ctx.beginPath();
-      ctx.fillStyle = `rgba(255,255,255,${0.15 + a * 0.85})`;
-      ctx.arc(p.x * W, p.y * H, r, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(p.particle, a * Math.sin(y * Math.PI));
+      ctx.arc(x * W, y * H, unit * (0.0015 + q.r * 0.004), 0, TAU);
       ctx.fill();
-      if (p.r > 0.85) {
-        ctx.strokeStyle = `rgba(255,255,255,${a * 0.6})`;
+    }
+  } else if (effect === "stars") {
+    for (const q of particles("stars", n(140))) {
+      const a = Math.pow(0.5 + 0.5 * wave(c, 0.26 * q.speed, q.phase), 3);
+      const r = unit * (0.0008 + q.r * 0.0026);
+      ctx.beginPath();
+      ctx.fillStyle = rgba(p.particle, 0.15 + a * 0.85);
+      ctx.arc(q.x * W, q.y * H, r, 0, TAU);
+      ctx.fill();
+      if (q.r > 0.86) {
+        ctx.strokeStyle = rgba(p.particle, a * 0.6);
         ctx.lineWidth = r * 0.5;
         ctx.beginPath();
-        ctx.moveTo(p.x * W - r * 5, p.y * H);
-        ctx.lineTo(p.x * W + r * 5, p.y * H);
-        ctx.moveTo(p.x * W, p.y * H - r * 5);
-        ctx.lineTo(p.x * W, p.y * H + r * 5);
+        ctx.moveTo(q.x * W - r * 5, q.y * H);
+        ctx.lineTo(q.x * W + r * 5, q.y * H);
+        ctx.moveTo(q.x * W, q.y * H - r * 5);
+        ctx.lineTo(q.x * W, q.y * H + r * 5);
         ctx.stroke();
       }
     }
-    // Sao băng mỗi 7 giây
-    const k = (s % 7) / 1.2;
+    // Sao băng khoảng 7 giây một lần
+    const shots = cycles(c, 1 / 7);
+    const k = (fract(c.P * shots) * c.L) / shots / 1.2;
     if (k < 1) {
       const x0 = W * 0.75 - k * W * 0.4;
       const y0 = H * 0.12 + k * H * 0.22;
@@ -137,61 +349,213 @@ function drawParticles(ctx: CanvasRenderingContext2D, W: number, H: number, t: n
       ctx.lineTo(x0 + W * 0.12, y0 - H * 0.066);
       ctx.stroke();
     }
-  } else {
-    for (const p of particles("petals", 34)) {
-      const y = (((p.y + s * 0.05 * p.speed) % 1.1) + 1.1) % 1.1 - 0.05;
-      const x = p.x + 0.05 * Math.sin(s * 0.7 * p.speed + p.phase);
-      const r = unit * (0.008 + p.r * 0.012);
+  } else if (effect === "petals" || effect === "leaves" || effect === "hearts") {
+    const list = particles(effect, n(effect === "hearts" ? 26 : 34));
+    for (const q of list) {
+      const rising = effect === "hearts";
+      const prog = travel(c, (rising ? 0.04 : 0.05) * q.speed, q.y);
+      const y = (rising ? 1.08 - prog * 1.16 : prog * 1.16 - 0.08) * H;
+      const x = (q.x + 0.05 * wave(c, 0.11 * q.speed, q.phase)) * W;
+      const r = unit * (effect === "hearts" ? 0.008 + q.r * 0.01 : 0.009 + q.r * 0.013);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rising ? 0.25 * wave(c, 0.2, q.phase) : q.phase + TAU * Math.round(q.spin * c.L * 0.25) * c.P);
+      if (!rising) ctx.scale(0.35 + 0.65 * Math.abs(wave(c, 0.18 * q.speed, q.phase)), 1);
+      const col = mix(p.particle, "#ffffff", q.r * 0.35);
+      if (effect === "hearts") {
+        heartPath(ctx, r);
+        ctx.fillStyle = rgba(col, 0.55);
+        ctx.fill();
+      } else {
+        petalPath(ctx, r);
+        const g = ctx.createLinearGradient(0, -r, 0, r);
+        g.addColorStop(0, rgba(mix(col, "#ffffff", 0.35), 0.85));
+        g.addColorStop(1, rgba(col, 0.75));
+        ctx.fillStyle = g;
+        ctx.fill();
+        if (effect === "leaves") {
+          ctx.strokeStyle = rgba(mix(col, "#000000", 0.3), 0.5);
+          ctx.lineWidth = Math.max(1, r * 0.08);
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.85);
+          ctx.lineTo(0, r * 0.9);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  } else if (effect === "bokeh") {
+    for (const q of particles("bokeh", n(22))) {
+      const y = 1.15 - travel(c, 0.018 * q.speed, q.y) * 1.3;
+      const x = q.x + 0.03 * wave(c, 0.05, q.phase);
+      const r = unit * (0.03 + q.r * 0.07);
+      const a = (0.1 + 0.12 * (0.5 + 0.5 * wave(c, 0.12 * q.speed, q.phase))) * (p.light ? 1.4 : 1);
+      const g = ctx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r);
+      g.addColorStop(0, rgba(p.particle, a));
+      g.addColorStop(0.7, rgba(p.particle, a * 0.6));
+      g.addColorStop(1, rgba(p.particle, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x * W, y * H, r, 0, TAU);
+      ctx.fill();
+    }
+  } else if (effect === "confetti") {
+    for (const q of particles("confetti", n(60))) {
+      const y = travel(c, 0.045 * q.speed, q.y) * 1.1 - 0.05;
+      const x = q.x + 0.03 * wave(c, 0.15 * q.speed, q.phase);
+      const s = unit * (0.004 + q.r * 0.006);
       ctx.save();
       ctx.translate(x * W, y * H);
-      ctx.rotate(p.phase + s * p.spin * 1.5);
-      ctx.scale(1, 0.55 + 0.35 * Math.sin(s * 1.3 + p.phase));
+      ctx.rotate(q.phase + TAU * Math.round(q.spin * c.L * 0.3) * c.P);
+      const flip = wave(c, 0.4 * q.speed, q.phase);
+      ctx.scale(1, flip);
+      ctx.fillStyle = rgba(mix(p.particle, "#ffffff", 0.35 * (0.5 + 0.5 * flip)), 0.8);
+      ctx.fillRect(-s, -s * 0.4, s * 2, s * 0.8);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------------- Khung viền ---------------- */
+
+const CORNERS: [number, number][] = [
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+];
+
+function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, p: Palette, frame: LedFrame, accent: string) {
+  if (frame === "none") return;
+  const unit = Math.min(W, H);
+  const m = unit * 0.04;
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = Math.max(1.5, unit * 0.0022);
+  if (frame === "line") {
+    ctx.globalAlpha = 0.55;
+    ctx.strokeRect(m, m, W - m * 2, H - m * 2);
+    ctx.globalAlpha = 0.28;
+    const m2 = m + unit * 0.013;
+    ctx.strokeRect(m2, m2, W - m2 * 2, H - m2 * 2);
+  } else if (frame === "deco") {
+    ctx.globalAlpha = 0.35;
+    ctx.strokeRect(m, m, W - m * 2, H - m * 2);
+    ctx.globalAlpha = 0.85;
+    const L = unit * 0.11;
+    const step = unit * 0.016;
+    for (const [sx, sy] of CORNERS) {
+      ctx.save();
+      ctx.translate(sx > 0 ? m : W - m, sy > 0 ? m : H - m);
+      ctx.scale(sx, sy);
+      for (let k = 0; k < 3; k++) {
+        const o = step * (k + 1);
+        ctx.beginPath();
+        ctx.moveTo(o, L - o * 1.5);
+        ctx.lineTo(o, o);
+        ctx.lineTo(L - o * 1.5, o);
+        ctx.stroke();
+      }
+      diamond(ctx, step * 4.6, step * 4.6, step * 0.9, accent);
+      ctx.restore();
+    }
+  } else if (frame === "floral") {
+    const len = unit * 0.3;
+    const breathe = 0.7 + 0.15 * wave(c, 0.1);
+    for (const [sx, sy] of CORNERS) {
+      ctx.save();
+      ctx.translate(sx > 0 ? m * 0.6 : W - m * 0.6, sy > 0 ? m * 0.6 : H - m * 0.6);
+      ctx.scale(sx, sy);
+      ctx.globalAlpha = breathe;
+      ctx.lineWidth = Math.max(1.5, unit * 0.0028);
+      // Hai cành cong men theo hai cạnh
+      for (const flip of [false, true]) {
+        ctx.save();
+        if (flip) {
+          ctx.rotate(Math.PI / 2);
+          ctx.scale(1, -1);
+        }
+        ctx.beginPath();
+        ctx.moveTo(unit * 0.02, unit * 0.02);
+        ctx.bezierCurveTo(len * 0.3, len * 0.02, len * 0.6, len * 0.12, len, len * 0.04);
+        ctx.stroke();
+        for (let k = 1; k <= 5; k++) {
+          const u = k / 6;
+          const lx = len * u;
+          const ly = len * (0.02 + 0.1 * Math.sin(u * Math.PI)) * (1 - u * 0.4);
+          const r = unit * (0.016 - u * 0.007);
+          ctx.save();
+          ctx.translate(lx, ly);
+          ctx.rotate((k % 2 ? -0.9 : 0.9) + 0.4);
+          ctx.translate(0, k % 2 ? -r : r);
+          petalPath(ctx, r);
+          ctx.fillStyle = rgba(accent, 0.75);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      // Bông hoa nhỏ ở góc
+      const fr = unit * 0.014;
+      ctx.translate(unit * 0.035, unit * 0.035);
+      for (let k = 0; k < 5; k++) {
+        ctx.rotate(TAU / 5);
+        ctx.save();
+        ctx.translate(0, -fr);
+        petalPath(ctx, fr);
+        ctx.fillStyle = rgba(accent, 0.85);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.beginPath();
-      ctx.fillStyle = `rgba(${200 + Math.round(p.r * 40)},${120 + Math.round(p.r * 40)},${130 + Math.round(p.r * 30)},.7)`;
-      ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2);
+      ctx.fillStyle = p.light ? "#ffffff" : p.bg[1];
+      ctx.arc(0, 0, fr * 0.45, 0, TAU);
       ctx.fill();
       ctx.restore();
     }
   }
+  ctx.restore();
 }
 
-/** Độ hiện của phần tử thứ i: hiện dần lúc mở đầu, mờ đi ở 1,2 giây cuối vòng lặp. */
-function reveal(t: number, i: number, loopMs: number) {
-  const inA = easeOut((t - 500 - i * 450) / 1300);
-  const out = 1 - clamp01((t - (loopMs - 1200)) / 1000);
-  return Math.min(inA, out);
-}
+/* ---------------- Chữ ---------------- */
 
 function setSpacing(ctx: CanvasRenderingContext2D, px: number) {
   if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${px}px`;
 }
 
-function fillShimmer(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, W: number, t: number, th: Theme) {
-  if (!th.gold) {
-    ctx.fillStyle = th.text;
+/** Tên đôi: màu nhũ có vệt sáng quét qua (bảng màu ánh kim) hoặc màu trơn. */
+function fillName(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, unit: number, c: Clock, p: Palette, color: string, metallic: boolean) {
+  if (!metallic) {
+    ctx.fillStyle = color;
     ctx.fillText(text, x, y);
     return;
   }
   const width = ctx.measureText(text).width;
   const left = x - width / 2;
-  const sweep = ((t / 4200) % 1.6) - 0.3; // vệt sáng quét qua chữ
+  const sweeps = cycles(c, 1 / 5.5);
+  const sweep = fract(c.P * sweeps) * 1.6 - 0.3;
+  const edge = mix(color, "#000000", 0.28);
+  const hi = p.light ? mix(color, "#ffffff", 0.55) : "#fffaf0";
   const g = ctx.createLinearGradient(left, 0, left + width, 0);
-  const c = th.text;
-  g.addColorStop(0, "#c9963f");
-  g.addColorStop(clamp01(sweep - 0.12), c);
-  g.addColorStop(clamp01(sweep), "#fffaf0");
-  g.addColorStop(clamp01(sweep + 0.12), c);
-  g.addColorStop(1, "#c9963f");
+  g.addColorStop(0, edge);
+  g.addColorStop(clamp01(sweep - 0.12), color);
+  g.addColorStop(clamp01(sweep), hi);
+  g.addColorStop(clamp01(sweep + 0.12), color);
+  g.addColorStop(1, edge);
   ctx.fillStyle = g;
-  ctx.shadowColor = "rgba(255,200,120,.35)";
-  ctx.shadowBlur = W * 0.01;
+  const prevBlur = ctx.shadowBlur;
+  const prevColor = ctx.shadowColor;
+  ctx.shadowColor = p.light ? "rgba(120,90,40,.18)" : rgba(p.accent, 0.35);
+  ctx.shadowBlur = unit * 0.018;
   ctx.fillText(text, x, y);
-  ctx.shadowBlur = 0;
+  ctx.shadowBlur = prevBlur;
+  ctx.shadowColor = prevColor;
 }
 
-function ornament(ctx: CanvasRenderingContext2D, cx: number, y: number, half: number, gap: number, color: string) {
+function ornament(ctx: CanvasRenderingContext2D, cx: number, y: number, half: number, gap: number, color: string, lw: number) {
   ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1, half * 0.012);
+  ctx.lineWidth = lw;
   ctx.beginPath();
   ctx.moveTo(cx - gap - half, y);
   ctx.lineTo(cx - gap, y);
@@ -200,104 +564,333 @@ function ornament(ctx: CanvasRenderingContext2D, cx: number, y: number, half: nu
   ctx.stroke();
 }
 
-export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, data: LedData, themeId: LedThemeId, loopMs: number) {
-  const th = LED_THEMES[themeId];
+function diamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx + r, cy);
+  ctx.lineTo(cx, cy + r);
+  ctx.lineTo(cx - r, cy);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+type Ink = { text: string; soft: string; name: string; accent: string; metallic: boolean };
+
+/** Vòng chữ lồng: chữ cái đầu tên hai bạn trong vòng tròn kép, chuỗi chấm quay chậm. */
+function drawMonogram(ctx: CanvasRenderingContext2D, cx: number, cy: number, R: number, mono: string, c: Clock, p: Palette, o: LedOptions, ink: Ink) {
+  ctx.save();
+  ctx.strokeStyle = ink.accent;
+  ctx.lineWidth = Math.max(1.5, R * 0.018);
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, TAU);
+  ctx.stroke();
+  ctx.lineWidth = Math.max(1, R * 0.008);
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.9, 0, TAU);
+  ctx.stroke();
+  const dots = 60;
+  ctx.fillStyle = ink.accent;
+  for (let i = 0; i < dots; i++) {
+    const a = (i / dots) * TAU + c.P * TAU;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * R * 1.07, cy + Math.sin(a) * R * 1.07, R * (i % 5 === 0 ? 0.014 : 0.007), 0, TAU);
+    ctx.fill();
+  }
+  diamond(ctx, cx, cy - R, R * 0.045, ink.accent);
+  diamond(ctx, cx, cy + R, R * 0.045, ink.accent);
+  const f = LED_FONTS[o.nameFont];
+  fitFont(ctx, mono, f.css, R * 0.9 * f.scale, R * 1.2);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // Hai chữ cái lệch nhẹ để lồng vào nhau
+  const w0 = ctx.measureText(mono[0]).width;
+  const w1 = ctx.measureText(mono[1]).width;
+  fillName(ctx, mono[0], cx - w1 * 0.36, cy - R * 0.08, R, c, p, ink.name, ink.metallic);
+  fillName(ctx, mono[1], cx + w0 * 0.36, cy + R * 0.12, R, c, p, ink.name, ink.metallic);
+  ctx.restore();
+}
+
+/* ---------------- Dựng cảnh ---------------- */
+
+type Box = { x: number; y: number; w: number; h: number };
+type Row = { h: number; draw: (y: number) => void };
+
+function arch(ctx: CanvasRenderingContext2D, b: Box) {
+  const r = b.w / 2;
+  ctx.beginPath();
+  ctx.moveTo(b.x, b.y + b.h);
+  ctx.lineTo(b.x, b.y + r);
+  ctx.arc(b.x + r, b.y + r, r, Math.PI, 0);
+  ctx.lineTo(b.x + b.w, b.y + b.h);
+  ctx.closePath();
+}
+
+export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, data: LedData, opts: LedOptions, loopMs: number, photo: LedPhoto = null) {
+  const c: Clock = { t, loop: loopMs, P: loopMs > 0 ? fract(t / loopMs) : 0, L: loopMs / 1000 };
+  const p = palette(opts);
+  const unitAll = Math.min(W, H);
+  const effect = opts.effect === "auto" ? p.effect : opts.effect;
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  drawBackground(ctx, W, H, t, th);
-  if (themeId === "song-hy") drawSongHy(ctx, W, H, t);
-  drawParticles(ctx, W, H, t, th);
+  setSpacing(ctx, 0);
 
-  const wide = W / H > 2.2;
-  const tall = H > W;
-  const unit = Math.min(W, H);
-  const cx = W / 2;
-  const maxW = W * (tall ? 0.86 : 0.8);
+  const wideScreen = W / H > 2.2;
+  const tallScreen = H > W * 1.15;
+  const mono = initials(data.groom, data.bride);
+
+  // Màu chữ: trên ảnh nền luôn dùng chữ sáng
+  const onPhoto = opts.layout === "photo" && !!photo;
+  const ink: Ink = onPhoto
+    ? { text: "#fffaf3", soft: "rgba(255,250,243,.84)", name: p.light ? "#fff6e6" : p.nameColor, accent: p.light ? mix(p.accent, "#ffffff", 0.45) : p.accent, metallic: p.metallic }
+    : { text: p.text, soft: p.soft, name: p.nameColor, accent: p.accent, metallic: p.metallic };
+
+  // 1. Nền
+  if (onPhoto) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, H);
+    drawCover(ctx, photo!, 0, 0, W, H, opts.photoY, c);
+    const shade = ctx.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, `rgba(0,0,0,${opts.photoDim * 0.55})`);
+    shade.addColorStop(0.5, `rgba(0,0,0,${opts.photoDim})`);
+    shade.addColorStop(1, `rgba(0,0,0,${Math.min(0.92, opts.photoDim * 1.25)})`);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = rgba(p.bg[1], 0.22);
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    drawBackground(ctx, W, H, c, p);
+    drawMotif(ctx, W, H, c, p);
+  }
+  drawEffect(ctx, W, H, c, p, effect, opts.density);
+
+  // 2. Vùng ảnh / khung vòm và vùng chữ
+  let box: Box = { x: 0, y: 0, w: W, h: H };
+  const pad = unitAll * 0.08;
+  if (opts.layout === "split" || opts.layout === "arch") {
+    let pic: Box;
+    if (tallScreen) {
+      const ph = H * 0.44;
+      pic = opts.layout === "arch" ? { x: W * 0.2, y: H * 0.07, w: W * 0.6, h: ph } : { x: W * 0.1, y: H * 0.07, w: W * 0.8, h: ph };
+      box = { x: 0, y: pic.y + pic.h, w: W, h: H - pic.y - pic.h };
+    } else {
+      const ph = H * (wideScreen ? 0.8 : 0.76);
+      const pw = opts.layout === "arch" ? ph * 0.68 : Math.min(W * 0.42, ph * (wideScreen ? 1.25 : 0.82));
+      pic = { x: W * (wideScreen ? 0.07 : 0.08), y: (H - ph) / 2, w: pw, h: ph };
+      box = { x: pic.x + pic.w, y: 0, w: W - pic.x - pic.w, h: H };
+    }
+    ctx.save();
+    // Viền lệch phía sau ảnh
+    const off = unitAll * 0.018;
+    ctx.strokeStyle = rgba(ink.accent, 0.7);
+    ctx.lineWidth = Math.max(1.5, unitAll * 0.0022);
+    const shift = { x: pic.x + off, y: pic.y + off, w: pic.w, h: pic.h };
+    if (opts.layout === "arch") arch(ctx, shift);
+    else {
+      ctx.beginPath();
+      ctx.rect(shift.x, shift.y, shift.w, shift.h);
+    }
+    ctx.stroke();
+    // Ảnh, hoặc chữ lồng khi chưa có ảnh
+    const shape = () => {
+      if (opts.layout === "arch") arch(ctx, pic);
+      else {
+        ctx.beginPath();
+        ctx.rect(pic.x, pic.y, pic.w, pic.h);
+      }
+    };
+    ctx.save();
+    shape();
+    ctx.clip();
+    if (photo) {
+      drawCover(ctx, photo, pic.x, pic.y, pic.w, pic.h, opts.photoY, c);
+    } else {
+      const g = ctx.createLinearGradient(0, pic.y, 0, pic.y + pic.h);
+      g.addColorStop(0, p.light ? mix(p.bg[0], "#ffffff", 0.5) : mix(p.bg[0], "#ffffff", 0.08));
+      g.addColorStop(1, p.light ? p.bg[1] : mix(p.bg[1], "#000000", 0.2));
+      ctx.fillStyle = g;
+      ctx.fillRect(pic.x, pic.y, pic.w, pic.h);
+      const R = Math.min(pic.w, pic.h) * 0.3;
+      drawMonogram(ctx, pic.x + pic.w / 2, pic.y + pic.h * (opts.layout === "arch" ? 0.56 : 0.5), R, mono, c, p, opts, ink);
+    }
+    ctx.restore();
+    shape();
+    ctx.strokeStyle = ink.accent;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. Chữ
+  const bw = box.w - pad * (box.w < W ? 1.2 : 2);
+  const bh = box.h - pad * (box.h < H ? 1.2 : 2);
+  const bcx = box.x + box.w / 2 - (box.x > 0 ? pad * 0.3 : 0);
+  const unit = Math.min(bw, bh);
+  const wideBox = bw / bh > 2.2;
+  const tallBox = bh > bw * 1.15;
+  const monoLayout = opts.layout === "monogram";
+  const monoSide = monoLayout && (wideBox || (!tallBox && bw / bh > 1.45));
+  const monoR = monoSide ? Math.min(bh * 0.3, bw * 0.15) : 0;
+  const maxW = (bw - monoR * 2.6) * 0.94;
+  const textCx = bcx + monoR * 1.3;
   const groom = data.groom.trim() || "Chú rể";
   const bride = data.bride.trim() || "Cô dâu";
   const { weekday, dots } = formatViDate(data.date);
   const dateLine = [weekday, dots].filter(Boolean).join("  ·  ");
-  const script = (s: number) => `italic 500 ${s}px "Cormorant Garamond", Georgia, serif`;
-  const sans = (s: number) => `500 ${s}px "Be Vietnam Pro", system-ui, sans-serif`;
+  const nf = LED_FONTS[opts.nameFont];
+  const sub = (s: number, w = 500) => (opts.subFont === "serif" ? `${w + 100} ${s * 1.12}px "Cormorant Garamond", Georgia, serif` : `${w} ${s}px "Be Vietnam Pro", system-ui, sans-serif`);
+  const subItalic = (s: number) => `italic 500 ${s * 1.15}px "Cormorant Garamond", Georgia, serif`;
 
-  // Bố cục theo tỉ lệ khung: màn dài xếp tên trên một dòng, màn vuông/đứng xếp ba dòng
-  const eyebrowSize = unit * (wide ? 0.05 : 0.036);
-  const nameSize = unit * (wide ? 0.26 : tall ? 0.2 : 0.165);
-  const dateSize = unit * (wide ? 0.052 : 0.04);
-  const venueSize = unit * (wide ? 0.042 : 0.03);
+  const build = (k: number): Row[] => {
+    const s = (v: number) => v * k;
+    const eyebrowSize = s(unit * (wideBox ? 0.07 : 0.042));
+    const nameSize = s(unit * (wideBox ? 0.3 : tallBox ? 0.19 : 0.17) * opts.textScale * nf.scale * (monoLayout ? 0.82 : 1));
+    const dateSize = s(unit * (wideBox ? 0.07 : 0.045));
+    const smallSize = s(unit * (wideBox ? 0.055 : 0.034));
+    const rows: Row[] = [];
+    const lw = Math.max(1, unit * 0.0022);
+    if (monoLayout && !monoSide) {
+      const R = s(unit * (tallBox ? 0.2 : 0.15));
+      rows.push({ h: R * 2.55, draw: (y) => drawMonogram(ctx, textCx, y - R * 1.15, R, mono, c, p, opts, ink) });
+    }
+    if (data.eyebrow.trim()) {
+      rows.push({
+        h: eyebrowSize * 2.4,
+        draw: (y) => {
+          setSpacing(ctx, eyebrowSize * 0.42);
+          const text = data.eyebrow.trim().toUpperCase();
+          fitFont(ctx, text, (z) => sub(z), eyebrowSize, maxW * 0.72);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(text, textCx, y);
+          const w = ctx.measureText(text).width;
+          setSpacing(ctx, 0);
+          ornament(ctx, textCx, y - eyebrowSize * 0.36, unit * 0.06, w / 2 + unit * 0.03, rgba(ink.accent, 0.8), lw);
+        },
+      });
+    }
+    const nameRow = (text: string) => ({
+      h: nameSize * 1.08,
+      draw: (y: number) => {
+        fitFont(ctx, text, nf.css, nameSize, maxW);
+        fillName(ctx, text, textCx, y, unit, c, p, ink.name, ink.metallic);
+      },
+    });
+    if (wideBox || (monoLayout && !tallBox)) {
+      rows.push(nameRow(`${groom}  &  ${bride}`));
+    } else {
+      rows.push(nameRow(groom));
+      rows.push({
+        h: nameSize * 0.6,
+        draw: (y) => {
+          ctx.font = nf.css(nameSize * 0.5);
+          ctx.fillStyle = ink.accent;
+          ctx.fillText("&", textCx, y);
+        },
+      });
+      rows.push(nameRow(bride));
+    }
+    if (dateLine) {
+      rows.push({
+        h: dateSize * 2.7,
+        draw: (y) => {
+          setSpacing(ctx, dateSize * 0.2);
+          fitFont(ctx, dateLine, (z) => sub(z), dateSize, maxW * 0.86);
+          ctx.fillStyle = ink.text;
+          ctx.fillText(dateLine, textCx, y);
+          const w = ctx.measureText(dateLine).width;
+          const fs = parseFloat(ctx.font.match(/([\d.]+)px/)?.[1] ?? String(dateSize));
+          setSpacing(ctx, 0);
+          diamond(ctx, textCx - w / 2 - fs * 0.9, y - fs * 0.36, fs * 0.16, ink.accent);
+          diamond(ctx, textCx + w / 2 + fs * 0.9, y - fs * 0.36, fs * 0.16, ink.accent);
+        },
+      });
+    }
+    if (data.time.trim()) {
+      rows.push({
+        h: smallSize * 1.9,
+        draw: (y) => {
+          setSpacing(ctx, smallSize * 0.12);
+          fitFont(ctx, data.time.trim(), (z) => sub(z), smallSize, maxW);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(data.time.trim(), textCx, y);
+          setSpacing(ctx, 0);
+        },
+      });
+    }
+    if (data.venue.trim()) {
+      rows.push({
+        h: smallSize * 1.9,
+        draw: (y) => {
+          fitFont(ctx, data.venue.trim(), (z) => sub(z, 400), smallSize, maxW);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(data.venue.trim(), textCx, y);
+        },
+      });
+    }
+    if (data.message.trim()) {
+      rows.push({
+        h: smallSize * 2.6,
+        draw: (y) => {
+          fitFont(ctx, data.message.trim(), subItalic, smallSize * 1.15, maxW);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(data.message.trim(), textCx, y);
+        },
+      });
+    }
+    return rows;
+  };
 
-  type Row = { h: number; draw: (y: number, a: number) => void };
-  const rows: Row[] = [];
-  if (data.eyebrow.trim()) {
-    rows.push({
-      h: eyebrowSize * 2.4,
-      draw: (y, a) => {
-        ctx.globalAlpha = a;
-        setSpacing(ctx, eyebrowSize * 0.45);
-        const text = data.eyebrow.trim().toUpperCase();
-        fitFont(ctx, text, sans, eyebrowSize, maxW * 0.7);
-        ctx.fillStyle = th.soft;
-        ctx.fillText(text, cx, y);
-        const w = ctx.measureText(text).width;
-        setSpacing(ctx, 0);
-        ornament(ctx, cx, y - eyebrowSize * 0.35, unit * 0.06 * a, w / 2 + unit * 0.03, th.soft);
-      },
-    });
-  }
-  const nameRow = (text: string) => ({
-    h: nameSize * 1.05,
-    draw: (y: number, a: number) => {
-      ctx.globalAlpha = a;
-      fitFont(ctx, text, script, nameSize, maxW);
-      fillShimmer(ctx, text, cx, y + (1 - a) * unit * 0.03, W, t, th);
-    },
-  });
-  if (wide) {
-    rows.push(nameRow(`${groom}  &  ${bride}`));
-  } else {
-    rows.push(nameRow(groom));
-    rows.push({
-      h: nameSize * 0.62,
-      draw: (y, a) => {
-        ctx.globalAlpha = a;
-        ctx.font = script(nameSize * 0.5);
-        ctx.fillStyle = th.soft;
-        ctx.fillText("&", cx, y);
-      },
-    });
-    rows.push(nameRow(bride));
-  }
-  if (dateLine) {
-    rows.push({
-      h: dateSize * 2.6,
-      draw: (y, a) => {
-        ctx.globalAlpha = a;
-        setSpacing(ctx, dateSize * 0.18);
-        fitFont(ctx, dateLine, sans, dateSize, maxW);
-        ctx.fillStyle = th.text;
-        ctx.fillText(dateLine, cx, y);
-        setSpacing(ctx, 0);
-      },
-    });
-  }
-  if (data.venue.trim()) {
-    rows.push({
-      h: venueSize * 1.9,
-      draw: (y, a) => {
-        ctx.globalAlpha = a;
-        fitFont(ctx, data.venue.trim(), sans, venueSize, maxW);
-        ctx.fillStyle = th.soft;
-        ctx.fillText(data.venue.trim(), cx, y);
-      },
-    });
-  }
-
+  let rows = build(1);
+  const total0 = rows.reduce((n, r) => n + r.h, 0);
+  if (total0 > bh) rows = build(bh / total0);
   const total = rows.reduce((n, r) => n + r.h, 0);
-  let y = (H - total) / 2;
+
+  if (monoSide) drawMonogram(ctx, bcx - bw / 2 + monoR * 1.2, box.y + box.h / 2, monoR, mono, c, p, opts, ink);
+
+  if (onPhoto) {
+    ctx.shadowColor = "rgba(0,0,0,.45)";
+    ctx.shadowBlur = unitAll * 0.02;
+  }
+  let y = box.y + (box.h - total) / 2;
   rows.forEach((r, i) => {
     y += r.h;
-    r.draw(y - r.h * 0.22, reveal(t, i, loopMs));
+    const a = opts.intro === "none" ? 1 : reveal(t, i, loopMs);
+    if (a <= 0.001) return;
+    ctx.save();
+    ctx.globalAlpha = opts.intro === "write" ? Math.min(1, a * 2) : a;
+    const yy = y - r.h * 0.22;
+    if (opts.intro === "rise") ctx.translate(0, (1 - a) * unit * 0.035);
+    if (opts.intro === "glow" && a < 1 && "filter" in ctx) ctx.filter = `blur(${((1 - a) * unit * 0.012).toFixed(1)}px)`;
+    if (opts.intro === "write" && a < 1) {
+      ctx.beginPath();
+      const left = textCx - maxW / 2 - unit * 0.1;
+      ctx.rect(left, yy - r.h * 1.2, (maxW + unit * 0.2) * a, r.h * 1.6);
+      ctx.clip();
+    }
+    r.draw(yy);
+    ctx.restore();
   });
+  ctx.shadowBlur = 0;
+
+  drawFrame(ctx, W, H, c, p, opts.frame, ink.accent);
   ctx.restore();
+}
+
+/** Độ hiện của dòng thứ i: hiện dần lúc mở đầu, mờ đi ở 1,2 giây cuối vòng lặp. */
+function reveal(t: number, i: number, loopMs: number) {
+  const inA = easeOut((t - 500 - i * 380) / 1400);
+  const out = 1 - clamp01((t - (loopMs - 1200)) / 1000);
+  return Math.min(inA, out);
+}
+
+/** Font tên đôi phải tải xong mới vẽ được lên canvas (canvas không tự vẽ lại khi font về). */
+export async function loadLedFonts(nameFont: LedFontId, text: string) {
+  if (typeof document === "undefined" || !document.fonts) return;
+  const f = LED_FONTS[nameFont];
+  await Promise.all([
+    document.fonts.load(f.css(64), `${text} ĐđƯưƠơ&`).catch(() => null),
+    document.fonts.load('600 64px "Cormorant Garamond"', text).catch(() => null),
+    document.fonts.load('italic 500 64px "Cormorant Garamond"', text).catch(() => null),
+    document.fonts.load('500 32px "Be Vietnam Pro"', text).catch(() => null),
+  ]);
 }
