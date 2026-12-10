@@ -3,8 +3,8 @@
 
 import { DEMO_COUPLE, DEMO_PHOTOS, defaultInvitationData, uid, unsplash, type InvitationData } from "@/lib/invitation";
 import { lunarText } from "@/lib/lunar";
-import { FONTS } from "@/lib/fonts";
 import { ALL_PALETTES } from "@/templates/palettes";
+import { nearestLook, type SlideLook } from "@/lib/slideLooks";
 import { TEMPLATES, type TemplateDef } from "@/templates/registry";
 
 /* ------------------------------ Mã mẫu ------------------------------ */
@@ -251,8 +251,8 @@ export type SlideStyle = {
   code: string;
   script: (typeof SLIDE_SCRIPTS)[number];
   motion: (typeof SLIDE_MOTIONS)[number];
-  /** Tông màu lấy từ một mẫu thiệp (hoặc một bảng màu) để video cùng tông với thiệp. */
-  palette: { name: string; bg: string; text: string; accent: string; heading: string; script: string };
+  /** Phong cách màu chọn lọc, gần tông với mẫu thiệp (hoặc bảng màu) gốc để video hợp với thiệp. */
+  palette: SlideLook;
 };
 
 const OLD_SCRIPTS = 4;
@@ -273,24 +273,20 @@ const fromTemplates: SlideStyle[] = TEMPLATES.map((t, i) => {
     code: code(i + 1),
     script: SLIDE_SCRIPTS[old ? i % OLD_SCRIPTS : i % SLIDE_SCRIPTS.length],
     motion: SLIDE_MOTIONS[old ? Math.floor(i / OLD_SCRIPTS) % OLD_MOTIONS : Math.floor(i / SLIDE_SCRIPTS.length) % SLIDE_MOTIONS.length],
-    palette: { name: t.name, bg: t.colors.heroBg, text: t.colors.heroText, accent: t.colors.primary, heading: t.fonts.heading, script: t.fonts.script },
+    palette: nearestLook(t.colors.heroBg, t.colors.primary),
   };
 });
 
-const SERIFS = FONTS.filter((f) => f.kind === "serif");
-const SCRIPTS = FONTS.filter((f) => f.kind === "script" && !["Patrick Hand", "Pangolin", "Itim", "Mali"].includes(f.name));
 const NEW_MOTIONS = SLIDE_MOTIONS.slice(OLD_MOTIONS);
 const fromPalettes: SlideStyle[] = ALL_PALETTES.flatMap((p, pi) =>
   NEW_MOTIONS.map((m, mi) => {
     const n = TEMPLATES.length + pi * NEW_MOTIONS.length + mi + 1;
-    const heading = SERIFS[(pi + mi) % SERIFS.length];
-    const script = SCRIPTS[(pi * 3 + mi) % SCRIPTS.length];
     return {
       id: code(n).toLowerCase(),
       code: code(n),
       script: SLIDE_SCRIPTS[(pi + mi * 3) % SLIDE_SCRIPTS.length],
       motion: m,
-      palette: { name: p.name, bg: p.colors.heroBg, text: p.colors.heroText, accent: p.colors.primary, heading: `'${heading.name}', serif`, script: `'${script.name}', cursive` },
+      palette: nearestLook(p.colors.heroBg, p.colors.primary),
     };
   }),
 );

@@ -5,7 +5,9 @@ import { DEMO_COUPLE } from "@/lib/invitation";
 import { getTrackUrl } from "@/templates/music/synth";
 import { TRACKS } from "@/templates/music/tracks";
 import { downloadBlob, ensureFonts, pickVideoFormat, recordCanvas, slugifyVi } from "@/lib/videoRecorder";
-import { drawSlideshow, preparePhoto, SLIDE_H, SLIDE_W, totalDuration, type SlidePhoto, type SlideText } from "./slideshowScenes";
+import { googleFontsUrl } from "@/lib/fonts";
+import { getSlideLook, SLIDE_LOOKS } from "@/lib/slideLooks";
+import { drawSlideshow, loadLookFonts, preparePhoto, SLIDE_H, SLIDE_W, totalDuration, type SlidePhoto, type SlideText } from "./slideshowScenes";
 
 const MAX_PHOTOS = 40;
 const PACES = [
@@ -26,7 +28,7 @@ export function SlideshowStudio({ library }: { library: LibraryTrack[] }) {
   const [photos, setPhotos] = useState<SlidePhoto[]>([]);
   const [loading, setLoading] = useState(0);
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [text, setText] = useState<SlideText>({ groom: "", bride: "", date: "", thanks: "Cảm ơn quý khách đã đến chung vui" });
+  const [text, setText] = useState<SlideText>({ groom: "", bride: "", date: "", thanks: "Cảm ơn quý khách đã đến chung vui", look: "hoang-hon-phim" });
   const [pace, setPace] = useState<number>(6000);
   const [music, setMusic] = useState<Music>({ kind: "builtin", id: TRACKS[0].id });
   const [playing, setPlaying] = useState(false);
@@ -39,6 +41,7 @@ export function SlideshowStudio({ library }: { library: LibraryTrack[] }) {
   const abortRef = useRef<AbortController | null>(null);
   const timeRef = useRef(0);
   const total = totalDuration(photos.length, pace);
+  const look = getSlideLook(text.look ?? "");
   const busy = progress !== null;
   // Vòng phát đọc giá trị mới nhất, nên sửa nội dung khi đang phát thấy ngay
   const live = useRef({ photos, pace, text, total });
@@ -54,8 +57,8 @@ export function SlideshowStudio({ library }: { library: LibraryTrack[] }) {
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx || playing || busy) return;
-    ensureFonts().then(() => drawSlideshow(ctx, timeRef.current === 0 ? 3000 : Math.min(timeRef.current, total), photos, pace, text));
-  }, [photos, pace, text, playing, busy, total, time]);
+    Promise.all([ensureFonts(), loadLookFonts(look)]).then(() => drawSlideshow(ctx, timeRef.current === 0 ? 3000 : Math.min(timeRef.current, total), photos, pace, text));
+  }, [photos, pace, text, playing, busy, total, time, look]);
 
   async function musicUrl(m: Music): Promise<string | null> {
     if (m.kind === "none") return null;
@@ -147,7 +150,7 @@ export function SlideshowStudio({ library }: { library: LibraryTrack[] }) {
     const ac = new AbortController();
     abortRef.current = ac;
     try {
-      await ensureFonts();
+      await Promise.all([ensureFonts(), loadLookFonts(look)]);
       const url = await musicUrl(music);
       let audio: HTMLAudioElement | null = null;
       if (url) {
@@ -295,6 +298,29 @@ export function SlideshowStudio({ library }: { library: LibraryTrack[] }) {
             <span className="label">Lời cảm ơn ở cuối</span>
             <input className="input" value={text.thanks} onChange={setField("thanks")} maxLength={60} />
           </label>
+        </fieldset>
+
+        <fieldset disabled={busy}>
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-zinc-500">Phong cách màu</legend>
+          {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+          <link rel="stylesheet" href={googleFontsUrl([look.heading, look.script])} precedence="default" />
+          <div className="grid grid-cols-2 gap-2">
+            {SLIDE_LOOKS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => setText({ ...text, look: l.id })}
+                aria-pressed={look.id === l.id}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-2 py-1.5 text-left text-sm ${look.id === l.id ? "border-brand ring-2 ring-brand/30" : "border-zinc-200 bg-white hover:border-zinc-400"}`}
+              >
+                <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border border-black/10" style={{ background: l.bg }} aria-hidden>
+                  <span className="absolute inset-x-0 bottom-0 h-1/2" style={{ background: l.accent }} />
+                </span>
+                <span className="leading-tight">{l.name}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">Đổi màu thẻ mở đầu, kết thúc, font chữ và tông màu ảnh (có hạt phim nhẹ như phim nhựa).</p>
         </fieldset>
 
         <fieldset disabled={busy}>

@@ -6,6 +6,9 @@ import { DEMO_COUPLE } from "@/lib/invitation";
 import { SLIDE_DEMO_PHOTOS, SLIDE_MOTIONS, SLIDE_SCRIPTS, SLIDE_STYLES, type SlideStyle } from "@/lib/thiep";
 import { Icon } from "@/templates/icons";
 import { contrastRatio } from "@/templates/palettes";
+
+/** Vân hạt phim (nhiễu SVG), lặp lại làm nền cho lớp phủ. */
+const GRAIN = `url("data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.4 -.35"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>')}")`;
 import { patchDraft } from "./draftStore";
 
 const SCENES = 12; // mở đầu + 10 ảnh + kết
@@ -77,31 +80,45 @@ function Caption({ s, i, names, top }: { s: SlideStyle; i: number; names: string
   );
 }
 
-/** Cảnh mở đầu / kết: chữ hiện lần lượt trên nền màu của mẫu, có khung viền và quầng sáng nhẹ. */
+/** Góc khung kiểu thiệp in: hai nét mảnh gặp nhau, có chấm nhỏ ở đầu. */
+function Corner({ pos, color, delay }: { pos: string; color: string; delay: string }) {
+  const flip = { tl: "", tr: "scaleX(-1)", bl: "scaleY(-1)", br: "scale(-1,-1)" }[pos];
+  const place = { tl: "left-[4%] top-[6%]", tr: "right-[4%] top-[6%]", bl: "left-[4%] bottom-[6%]", br: "right-[4%] bottom-[6%]" }[pos];
+  return (
+    <svg viewBox="0 0 60 60" className={`absolute w-[6.5%] ${place}`} style={{ transform: flip, color, animation: `ss-fade 1600ms ease ${delay} both` }} aria-hidden>
+      <path d="M2 58V14Q2 2 14 2H58M10 58V20Q10 10 20 10H58" fill="none" stroke="currentColor" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      <circle cx="58" cy="2" r="1.6" fill="currentColor" />
+      <circle cx="2" cy="58" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Cảnh mở đầu / kết: chữ hiện lần lượt trên nền màu của phong cách, góc khung mảnh, quầng sáng và vân giấy. */
 function TitleCard({ s, end, names }: { s: SlideStyle; end: boolean; names: string }) {
   const p = s.palette;
   const t = (ms: number) => `${TRANS_MS * 0.4 + ms}ms`;
   // Tên đôi là chữ chính của cảnh: màu nhấn chìm vào nền thì dùng màu chữ
-  const ink = /^#[0-9a-f]{6}$/i.test(p.accent) && /^#[0-9a-f]{6}$/i.test(p.bg) && contrastRatio(p.accent, p.bg) < 3 ? p.text : p.accent;
+  const ink = contrastRatio(p.accent, p.bg) < 3 ? p.text : p.accent;
+  const glow = p.light ? "#ffffff" : p.accent;
   return (
     <div
-      className="absolute inset-0 flex flex-col items-center justify-center px-[10%] text-center"
-      style={{ background: `radial-gradient(70% 65% at 50% 45%, color-mix(in srgb, ${p.accent} 22%, ${p.bg}), ${p.bg} 70%)`, color: p.text }}
+      className="absolute inset-0 flex flex-col items-center justify-center px-[12%] text-center"
+      style={{ background: `radial-gradient(60% 70% at 50% 42%, color-mix(in srgb, ${glow} ${p.light ? 55 : 14}%, ${p.bg}), ${p.bg} 72%), ${p.bg}`, color: p.text }}
     >
-      <div className="absolute inset-[4%] border opacity-50" style={{ borderColor: p.accent, animation: `ss-fade 1400ms ease ${t(0)} both` }} aria-hidden />
-      <div className="absolute inset-[5.2%] border opacity-25" style={{ borderColor: p.accent, animation: `ss-fade 1400ms ease ${t(150)} both` }} aria-hidden />
-      <p className="uppercase opacity-80" style={{ fontFamily: p.heading, fontSize: "max(7px, 1.5cqw)", letterSpacing: "0.34em", animation: `ss-rise 1000ms cubic-bezier(.22,1,.36,1) ${t(200)} both` }}>
+      <span className="absolute inset-[3.2%] border" style={{ borderColor: `color-mix(in srgb, ${p.accent} 35%, transparent)`, animation: `ss-fade 1400ms ease ${t(0)} both` }} aria-hidden />
+      {(["tl", "tr", "bl", "br"] as const).map((c) => <Corner key={c} pos={c} color={p.accent} delay={t(150)} />)}
+      <p className="uppercase" style={{ fontFamily: p.heading, fontSize: "max(7px, 1.35cqw)", letterSpacing: "0.42em", color: `color-mix(in srgb, ${p.text} 72%, ${p.bg})`, animation: `ss-rise 1000ms cubic-bezier(.22,1,.36,1) ${t(200)} both` }}>
         {end ? "Thank you" : s.script.title}
       </p>
-      <p className="mt-[1.4cqw] leading-[0.95]" style={{ fontFamily: p.script, color: ink, fontSize: "max(22px, 8.4cqw)", animation: `ss-reveal 1700ms cubic-bezier(.22,1,.36,1) ${t(450)} both` }}>
+      <p className="mt-[1.6cqw] leading-[0.95]" style={{ fontFamily: p.script, color: ink, fontSize: "max(22px, 8.6cqw)", textShadow: p.light ? "none" : `0 0 2.4cqw color-mix(in srgb, ${p.accent} 30%, transparent)`, animation: `ss-reveal 1700ms cubic-bezier(.22,1,.36,1) ${t(450)} both` }}>
         <Names names={names} />
       </p>
-      <span className="mt-[1.8cqw] flex items-center gap-[1cqw]" style={{ color: ink }} aria-hidden>
-        <span className="h-px w-[7cqw] origin-right bg-current" style={{ animation: `ss-draw 1000ms cubic-bezier(.65,0,.35,1) ${t(1000)} both` }} />
-        <span className="h-[0.8cqw] max-h-2 min-h-1 w-[0.8cqw] min-w-1 max-w-2 rotate-45 bg-current" style={{ animation: `ss-fade 600ms ease ${t(1200)} both` }} />
-        <span className="h-px w-[7cqw] origin-left bg-current" style={{ animation: `ss-draw 1000ms cubic-bezier(.65,0,.35,1) ${t(1000)} both` }} />
+      <span className="mt-[2cqw] flex items-center gap-[1.2cqw]" style={{ color: ink }} aria-hidden>
+        <span className="h-px w-[9cqw] origin-right" style={{ background: "linear-gradient(to left, currentColor, transparent)", animation: `ss-draw 1000ms cubic-bezier(.65,0,.35,1) ${t(1000)} both` }} />
+        <span className="h-[0.7cqw] max-h-2 min-h-1 w-[0.7cqw] min-w-1 max-w-2 rotate-45 border border-current" style={{ animation: `ss-fade 600ms ease ${t(1200)} both` }} />
+        <span className="h-px w-[9cqw] origin-left" style={{ background: "linear-gradient(to right, currentColor, transparent)", animation: `ss-draw 1000ms cubic-bezier(.65,0,.35,1) ${t(1000)} both` }} />
       </span>
-      <p className="mt-[1.8cqw] max-w-[78%] opacity-85" style={{ fontFamily: p.heading, fontSize: "max(8px, 1.7cqw)", animation: `ss-rise 1000ms cubic-bezier(.22,1,.36,1) ${t(1300)} both` }}>
+      <p className="mt-[2cqw] max-w-[74%] italic" style={{ fontFamily: p.heading, fontSize: "max(8px, 1.75cqw)", color: `color-mix(in srgb, ${p.text} 85%, ${p.bg})`, animation: `ss-rise 1000ms cubic-bezier(.22,1,.36,1) ${t(1300)} both` }}>
         {end ? "Cảm ơn mọi người đã đến chung vui cùng chúng mình." : s.script.line}
       </p>
     </div>
@@ -121,7 +138,7 @@ function SceneBody({ s, i, names }: { s: SlideStyle; i: number; names: string })
     const tilt = (k: number) => [-5, 4, -2, 6, -7, 3][((k % 6) + 6) % 6];
     const card = (src: string, k: number, style: React.CSSProperties) => (
       <div className="absolute left-1/2 top-1/2 bg-[#fdfbf7] p-[1.3%] pb-[4.6%] shadow-[0_1.4cqw_3cqw_-1cqw_rgba(0,0,0,.45)]" style={{ height: "74%", aspectRatio: "4 / 4.7", ...style }}>
-        <img src={src} alt="" className="h-full w-full object-cover" draggable={false} />
+        <img src={src} alt="" className="h-full w-full object-cover" style={{ filter: p.grade }} draggable={false} />
         {k === n && (
           <span className="absolute inset-x-0 bottom-[1.2%] text-center" style={{ fontFamily: p.script, color: "#3b302a", fontSize: "max(9px, 2.2cqw)", animation: `ss-fade 900ms ease ${TRANS_MS}ms both` }}>
             {CAPTIONS[n % CAPTIONS.length]}
@@ -143,10 +160,10 @@ function SceneBody({ s, i, names }: { s: SlideStyle; i: number; names: string })
     return (
       <div className="absolute inset-0 grid grid-cols-2 gap-[0.6%] overflow-hidden" style={{ background: p.bg }}>
         <div className="overflow-hidden" style={{ animation: `ss-wipe-up 1300ms cubic-bezier(.77,0,.18,1) ${TRANS_MS * 0.3}ms both` }}>
-          <LivePhoto src={photo} i={n} />
+          <LivePhoto src={photo} i={n} filter={p.grade} />
         </div>
         <div className="overflow-hidden" style={{ animation: `ss-wipe-down 1300ms cubic-bezier(.77,0,.18,1) ${TRANS_MS * 0.5}ms both` }}>
-          <LivePhoto src={photoAt(n + 5)} i={n + 1} />
+          <LivePhoto src={photoAt(n + 5)} i={n + 1} filter={p.grade} />
         </div>
         <Caption s={s} i={i} names={names} />
       </div>
@@ -168,7 +185,7 @@ function SceneBody({ s, i, names }: { s: SlideStyle; i: number; names: string })
         <div className="absolute inset-y-[9%] flex w-[180%] gap-[1.2%]" style={{ left: "-40%", animation: `ss-strip ${SCENE_MS + TRANS_MS}ms linear both` }}>
           {[n - 1, n, n + 1].map((k) => (
             <div key={k} className="relative h-full flex-1 overflow-hidden">
-              <img src={photoAt(k)} alt="" className="h-full w-full object-cover" style={{ filter: k === n ? "sepia(.12) contrast(1.06) saturate(1.05)" : "sepia(.35) brightness(.55)" }} draggable={false} />
+              <img src={photoAt(k)} alt="" className="h-full w-full object-cover" style={{ filter: k === n ? p.grade : `${p.grade} brightness(.5)` }} draggable={false} />
             </div>
           ))}
         </div>
@@ -182,7 +199,7 @@ function SceneBody({ s, i, names }: { s: SlideStyle; i: number; names: string })
 
   return (
     <div className="absolute inset-0 overflow-hidden" style={{ background: m === "cinema" ? "#000" : p.bg }}>
-      <LivePhoto src={photo} i={n} strong={m === "kenburns"} filter={m === "cinema" ? "contrast(1.08) saturate(.92)" : undefined} />
+      <LivePhoto src={photo} i={n} strong={m === "kenburns"} filter={m === "cinema" ? `${p.grade} contrast(1.05)` : p.grade} />
       {m === "cinema" && <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(85% 75% at 50% 50%, transparent 55%, rgba(0,0,0,.55))" }} aria-hidden />}
       <Caption s={s} i={i} names={names} />
     </div>
@@ -264,6 +281,12 @@ function Stage({ s, i, names, progress }: { s: SlideStyle; i: number; names: str
           <SceneBody s={s} i={l.i} names={names} />
         </div>
       ))}
+      {/* Lớp hoàn thiện kiểu phim: vệt sáng lúc chuyển cảnh, viền tối nhẹ, hạt phim */}
+      {fontsReady && s.palette.leak && i > 0 && (
+        <span key={`leak-${i}`} className="pointer-events-none absolute inset-0 z-[5] mix-blend-screen" style={{ background: `radial-gradient(55% 80% at ${i % 2 ? "88%" : "12%"} 30%, ${s.palette.leak}, transparent 70%)`, animation: `ss-leak ${TRANS_MS + 900}ms ease-out both` }} aria-hidden />
+      )}
+      <span className="pointer-events-none absolute inset-0 z-[6]" style={{ background: `radial-gradient(90% 85% at 50% 50%, transparent 58%, ${s.palette.light ? "rgba(70,48,24,.1)" : "rgba(0,0,0,.32)"})` }} aria-hidden />
+      <span className="pointer-events-none absolute -inset-[10%] z-[7] mix-blend-overlay" style={{ backgroundImage: GRAIN, backgroundSize: "160px", opacity: 0.16 * s.palette.grain, animation: "ss-grain 900ms steps(5) infinite" }} aria-hidden />
       {m === "cinema" && (
         <>
           <span className="absolute inset-x-0 top-0 z-10 h-[10%] bg-black" aria-hidden />
@@ -280,6 +303,8 @@ function Stage({ s, i, names, progress }: { s: SlideStyle; i: number; names: str
 
 const KEYFRAMES = `
   @keyframes ss-fade { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes ss-leak { from { opacity: 0 } 35% { opacity: 1 } to { opacity: 0 } }
+  @keyframes ss-grain { 0% { transform: translate(0, 0) } 20% { transform: translate(-3%, 2%) } 40% { transform: translate(2%, -3%) } 60% { transform: translate(-2%, -1%) } 80% { transform: translate(3%, 3%) } 100% { transform: translate(0, 0) } }
   @keyframes ss-rise { from { opacity: 0; transform: translateY(40%) } to { opacity: 1; transform: none } }
   @keyframes ss-reveal { from { opacity: 0; filter: blur(8px); clip-path: inset(-20% 100% -20% 0); transform: translateY(6%) } 40% { opacity: 1 } to { opacity: 1; filter: blur(0); clip-path: inset(-20% -5% -20% 0); transform: none } }
   @keyframes ss-draw { from { transform: scaleX(0) } to { transform: scaleX(1) } }
