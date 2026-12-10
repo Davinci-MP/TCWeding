@@ -29,7 +29,9 @@ export type LedThemeId =
   | "xanh-sage"
   | "lavender"
   | "hoang-hon"
-  | "bien-xanh";
+  | "bien-xanh"
+  | "o-liu"
+  | "dat-nung";
 
 export type LedEffect = "dust" | "stars" | "petals" | "leaves" | "bokeh" | "hearts" | "confetti" | "none";
 
@@ -49,18 +51,24 @@ type Theme = {
   motif?: "hy" | "deco";
 };
 
+/*
+ * Bảng màu chọn theo xu hướng màu cưới hiện nay: tông đá quý trầm đi với vàng cổ (không dùng vàng chói),
+ * xanh xô thơm, ô liu, đất nung và hồng phấn đã giảm độ rực để trông như giấy in, vải lụa trên màn LED.
+ */
 export const LED_THEMES: Record<LedThemeId, Theme> = {
-  "ruou-vang": { name: "Rượu vang", note: "Đỏ rượu, ánh vàng", bg: ["#5a1a24", "#16060a"], text: "#f4e3c1", accent: "#d9b26a", metallic: true, light: false, effect: "dust", particle: "#ffd68c" },
-  "song-hy": { name: "Song Hỷ", note: "Đỏ truyền thống, chữ Hỷ", bg: ["#a51f1f", "#4d0808"], text: "#f6dc9a", accent: "#f0c75e", metallic: true, light: false, effect: "dust", particle: "#ffd68c", motif: "hy" },
-  champagne: { name: "Champagne", note: "Ngà, nhũ vàng", bg: ["#fdf9f1", "#eadcc2"], text: "#5b4a32", name2: "#9a7535", accent: "#b08d4a", metallic: true, light: true, effect: "bokeh", particle: "#d9b779" },
-  "ngoc-luc-bao": { name: "Ngọc lục bảo", note: "Xanh ngọc, viền vàng", bg: ["#125443", "#03140f"], text: "#f1e4c4", accent: "#d4af6a", metallic: true, light: false, effect: "dust", particle: "#ffd68c" },
-  "dem-sao": { name: "Đêm sao", note: "Xanh đêm, sao lấp lánh", bg: ["#13234a", "#03060f"], text: "#eef1f8", accent: "#c9d4ee", metallic: false, light: false, effect: "stars", particle: "#ffffff" },
-  "art-deco": { name: "Art Deco", note: "Đen huyền, tia vàng", bg: ["#1c1a17", "#000000"], text: "#ecdcb0", accent: "#c9a45c", metallic: true, light: false, effect: "confetti", particle: "#e2c27a", motif: "deco" },
-  "hoa-hong": { name: "Hoa hồng", note: "Hồng phấn, cánh hoa", bg: ["#fcf1ec", "#ecc9c1"], text: "#7b2d26", accent: "#b0625a", metallic: false, light: true, effect: "petals", particle: "#e6909a" },
-  "xanh-sage": { name: "Vườn xanh", note: "Xanh lá dịu, lá bay", bg: ["#f1f4ec", "#cbd8c4"], text: "#34472f", accent: "#7b9270", metallic: false, light: true, effect: "leaves", particle: "#8fae7f" },
-  lavender: { name: "Oải hương", note: "Tím nhạt, mơ màng", bg: ["#f3eff9", "#d2c6e8"], text: "#45365f", accent: "#8b76b5", metallic: false, light: true, effect: "petals", particle: "#b39ddb" },
-  "hoang-hon": { name: "Hoàng hôn", note: "Cam hồng ấm áp", bg: ["#f4a582", "#5b2a4e"], text: "#fff4ea", accent: "#ffd8a8", metallic: false, light: false, effect: "bokeh", particle: "#ffe2c0" },
-  "bien-xanh": { name: "Biển xanh", note: "Xanh biển, trắng tinh", bg: ["#235a8a", "#0a1d33"], text: "#f2f6fa", accent: "#a9c9e8", metallic: false, light: false, effect: "bokeh", particle: "#d6e8f7" },
+  "ruou-vang": { name: "Rượu vang", note: "Đỏ rượu trầm, nhũ vàng cổ", bg: ["#4d1521", "#110407"], text: "#f2e3c6", accent: "#c9a66b", metallic: true, light: false, effect: "dust", particle: "#f0cf94" },
+  "song-hy": { name: "Song Hỷ", note: "Đỏ sơn mài, chữ Hỷ", bg: ["#8f1c1a", "#360606"], text: "#f4dca4", accent: "#d9b462", metallic: true, light: false, effect: "dust", particle: "#f5d394", motif: "hy" },
+  champagne: { name: "Champagne", note: "Ngà ấm, nhũ vàng", bg: ["#faf5ec", "#e6d7bd"], text: "#4e3f2b", name2: "#8a6631", accent: "#a8854a", metallic: true, light: true, effect: "bokeh", particle: "#d2b47c" },
+  "ngoc-luc-bao": { name: "Ngọc lục bảo", note: "Xanh ngọc sâu, viền vàng", bg: ["#0f4a3c", "#02100c"], text: "#f0e4c6", accent: "#c9a86a", metallic: true, light: false, effect: "dust", particle: "#efd29a" },
+  "dem-sao": { name: "Đêm sao", note: "Xanh đêm, sao vàng nhạt", bg: ["#17264b", "#04070f"], text: "#f0eee8", accent: "#d6c08e", metallic: false, light: false, effect: "stars", particle: "#fff6dc" },
+  "art-deco": { name: "Art Deco", note: "Đen huyền, tia vàng", bg: ["#1d1b18", "#050505"], text: "#ecdcb0", accent: "#c4a05a", metallic: true, light: false, effect: "confetti", particle: "#ddbd78", motif: "deco" },
+  "hoa-hong": { name: "Hồng phấn", note: "Hồng đất dịu, cánh hoa", bg: ["#f8ede8", "#e5c6bd"], text: "#62302c", accent: "#a5675f", metallic: false, light: true, effect: "petals", particle: "#d9959b" },
+  "xanh-sage": { name: "Xanh xô thơm", note: "Xanh lá dịu, lá bay", bg: ["#f0f2ea", "#c8d3bf"], text: "#2f3f2b", accent: "#6d8562", metallic: false, light: true, effect: "leaves", particle: "#8ea57f" },
+  lavender: { name: "Oải hương", note: "Tím khói, mơ màng", bg: ["#f2eff6", "#d2c8e0"], text: "#3e3354", accent: "#7d6ba2", metallic: false, light: true, effect: "petals", particle: "#ad9bcf" },
+  "hoang-hon": { name: "Hoàng hôn", note: "Cam đất chuyển tím mận", bg: ["#b8785e", "#2c1828"], text: "#fbefe3", accent: "#efcfa6", metallic: false, light: false, effect: "bokeh", particle: "#ffdcb8" },
+  "bien-xanh": { name: "Biển xanh", note: "Xanh biển sâu, trắng ngà", bg: ["#1f4e77", "#071524"], text: "#f2f4f6", accent: "#c4d6e6", metallic: false, light: false, effect: "bokeh", particle: "#dcebf7" },
+  "o-liu": { name: "Ô liu & kem", note: "Xanh ô liu, nhũ vàng nhạt", bg: ["#3e4632", "#12150e"], text: "#efe8d2", accent: "#c3ad74", metallic: true, light: false, effect: "leaves", particle: "#cdbb84" },
+  "dat-nung": { name: "Đất nung", note: "Cam đất dịu, kem sữa", bg: ["#f5e8dd", "#e0c1aa"], text: "#57301f", name2: "#95503a", accent: "#a5644a", metallic: false, light: true, effect: "petals", particle: "#d39c80" },
 };
 
 export const LED_EFFECTS: Record<LedEffect, string> = {
@@ -285,10 +293,55 @@ function drawBackground(ctx: CanvasRenderingContext2D, W: number, H: number, c: 
   // Quầng sáng trôi chậm qua lại
   const gx = W * (0.5 + 0.28 * Math.sin(TAU * c.P));
   const glow = ctx.createRadialGradient(gx, H * 0.35, 0, gx, H * 0.35, Math.max(W, H) * 0.45);
-  glow.addColorStop(0, p.light ? "rgba(255,255,255,.5)" : rgba(p.accent, 0.15));
+  glow.addColorStop(0, p.light ? "rgba(255,255,255,.5)" : rgba(p.accent, 0.13));
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
+  // Ánh đèn sân khấu rọi từ trên xuống
+  const spot = ctx.createRadialGradient(W / 2, -H * 0.15, 0, W / 2, -H * 0.15, H * 1.05);
+  spot.addColorStop(0, p.light ? "rgba(255,255,255,.35)" : rgba(mix(p.accent, "#ffffff", 0.4), 0.1));
+  spot.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = spot;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/** Tấm nhiễu nhỏ dùng làm hạt phim / vân giấy; còn giúp nền chuyển màu không bị sọc trên màn LED. */
+let noiseTile: HTMLCanvasElement | null = null;
+function noise() {
+  if (noiseTile || typeof document === "undefined") return noiseTile;
+  noiseTile = document.createElement("canvas");
+  noiseTile.width = noiseTile.height = 256;
+  const g = noiseTile.getContext("2d")!;
+  const img = g.createImageData(256, 256);
+  const r = rng(20261210);
+  for (let k = 0; k < img.data.length; k += 4) {
+    const v = 128 + (r() - 0.5) * 255;
+    img.data[k] = img.data[k + 1] = img.data[k + 2] = v;
+    img.data[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  return noiseTile;
+}
+
+/** Lớp hoàn thiện: viền tối nhẹ ở mép và hạt mịn, cho cảm giác in trên giấy / phim thay vì màu phẳng. */
+function drawFinish(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, p: Palette, onPhoto: boolean) {
+  const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(1, p.light && !onPhoto ? rgba(mix(p.bg[1], "#3a2a1a", 0.5), 0.22) : "rgba(0,0,0,.42)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
+  const tile = noise();
+  if (!tile) return;
+  const f = Math.floor(c.t / 60);
+  const scale = Math.max(1, Math.min(W, H) / 1080);
+  ctx.save();
+  ctx.globalCompositeOperation = "overlay";
+  ctx.globalAlpha = onPhoto ? 0.07 : p.light ? 0.06 : 0.08;
+  ctx.fillStyle = ctx.createPattern(tile, "repeat")!;
+  ctx.scale(scale, scale);
+  ctx.translate(-((f * 97) % 256), -((f * 61) % 256));
+  ctx.fillRect(0, 0, W / scale + 256, H / scale + 256);
+  ctx.restore();
 }
 
 function drawMotif(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, p: Palette) {
@@ -571,14 +624,20 @@ function fillName(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   const left = x - width / 2;
   const sweeps = cycles(c, 1 / 5.5);
   const sweep = fract(c.P * sweeps) * 1.6 - 0.3;
-  const edge = mix(color, "#000000", 0.28);
-  const hi = p.light ? mix(color, "#ffffff", 0.55) : "#fffaf0";
+  // Nhũ kiểu giấy ép kim: các dải sáng tối xen kẽ cố định, cộng một vệt sáng quét qua
+  const dark = mix(color, "#000000", p.light ? 0.3 : 0.34);
+  const lite = p.light ? mix(color, "#ffffff", 0.3) : mix(color, "#fff6e0", 0.5);
+  const hi = p.light ? mix(color, "#ffffff", 0.6) : "#fffaf0";
+  const foil: [number, string][] = [[0, dark], [0.16, color], [0.3, lite], [0.44, color], [0.58, dark], [0.72, color], [0.86, lite], [1, dark]];
   const g = ctx.createLinearGradient(left, 0, left + width, 0);
-  g.addColorStop(0, edge);
-  g.addColorStop(clamp01(sweep - 0.12), color);
-  g.addColorStop(clamp01(sweep), hi);
-  g.addColorStop(clamp01(sweep + 0.12), color);
-  g.addColorStop(1, edge);
+  for (const [at, col] of foil) {
+    if (Math.abs(at - sweep) > 0.13) g.addColorStop(at, col);
+  }
+  if (sweep > -0.13 && sweep < 1.13) {
+    g.addColorStop(clamp01(sweep - 0.12), color);
+    g.addColorStop(clamp01(sweep), hi);
+    g.addColorStop(clamp01(sweep + 0.12), color);
+  }
   ctx.fillStyle = g;
   const prevBlur = ctx.shadowBlur;
   const prevColor = ctx.shadowColor;
@@ -984,6 +1043,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   ctx.shadowBlur = 0;
 
   drawFrame(ctx, W, H, c, p, opts.frame, ink.accent);
+  drawFinish(ctx, W, H, c, p, onPhoto);
   ctx.restore();
 }
 
