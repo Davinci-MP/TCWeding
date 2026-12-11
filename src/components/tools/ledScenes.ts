@@ -4,6 +4,8 @@
  * nên khi máy chiếu phát lặp lại không có chỗ giật.
  */
 import { initials } from "@/lib/invitation";
+import { lunarText } from "@/lib/lunar";
+import { drawBackdrop, LED_BACKDROPS, type LedBackdrop, type Tone } from "./ledBackdrops";
 import { clamp01, easeOut, fitFont, formatViDate } from "@/lib/videoRecorder";
 
 export type LedData = {
@@ -14,7 +16,15 @@ export type LedData = {
   time: string;
   venue: string;
   message: string;
+  /** Dòng âm lịch tự ghi; để trống thì tự tính theo ngày cưới. */
+  lunar: string;
+  groomFather: string;
+  groomMother: string;
+  brideFather: string;
+  brideMother: string;
 };
+
+export { LED_BACKDROPS, type LedBackdrop };
 
 /* ---------------- Bảng màu ---------------- */
 
@@ -31,7 +41,8 @@ export type LedThemeId =
   | "hoang-hon"
   | "bien-xanh"
   | "o-liu"
-  | "dat-nung";
+  | "dat-nung"
+  | "bac";
 
 export type LedEffect = "dust" | "stars" | "petals" | "leaves" | "bokeh" | "hearts" | "confetti" | "none";
 
@@ -68,6 +79,7 @@ export const LED_THEMES: Record<LedThemeId, Theme> = {
   "hoang-hon": { name: "Hoàng hôn", note: "Cam đất chuyển tím mận", bg: ["#b8785e", "#2c1828"], text: "#fbefe3", accent: "#efcfa6", metallic: false, light: false, effect: "bokeh", particle: "#ffdcb8" },
   "bien-xanh": { name: "Biển xanh", note: "Xanh biển sâu, trắng ngà", bg: ["#1f4e77", "#071524"], text: "#f2f4f6", accent: "#c4d6e6", metallic: false, light: false, effect: "bokeh", particle: "#dcebf7" },
   "o-liu": { name: "Ô liu & kem", note: "Xanh ô liu, nhũ vàng nhạt", bg: ["#3e4632", "#12150e"], text: "#efe8d2", accent: "#c3ad74", metallic: true, light: false, effect: "leaves", particle: "#cdbb84" },
+  bac: { name: "Bạc đêm", note: "Đen huyền, nhũ bạc", bg: ["#1c1d22", "#050507"], text: "#f2f3f6", accent: "#c9cdd6", metallic: true, light: false, effect: "stars", particle: "#ffffff" },
   "dat-nung": { name: "Đất nung", note: "Cam đất dịu, kem sữa", bg: ["#f5e8dd", "#e0c1aa"], text: "#57301f", name2: "#95503a", accent: "#a5644a", metallic: false, light: true, effect: "petals", particle: "#d39c80" },
 };
 
@@ -129,7 +141,21 @@ export type LedOptions = {
   custom: { on: boolean; bg: string; bg2: string; text: string; accent: string };
   photoY: number; // 0 – 1, vị trí cắt ảnh theo chiều dọc
   photoDim: number; // 0.2 – 0.8, độ tối lớp phủ khi dùng ảnh nền
+  /** Nền có chất liệu (sao rơi, ngân hà, lụa…) hoặc màu trơn. */
+  backdrop: LedBackdrop;
+  /** Tốc độ chuyển động của nền, 0.4 – 2. */
+  speed: number;
+  /** Tĩnh: mọi thông tin cùng lúc. Chuyển cảnh: tên đôi, ngày cưới, gia đình, lời nhắn lần lượt hiện ra. */
+  mode: LedMode;
+  /** Thời lượng mỗi cảnh (giây) khi chuyển cảnh. */
+  sceneSec: number;
+  show: { date: boolean; family: boolean; message: boolean };
+  /** Ngày cưới một dòng, hoặc dạng lịch: THÁNG 12 · 20 · NĂM 2026. */
+  dateStyle: "line" | "calendar";
+  lunarOn: boolean;
 };
+
+export type LedMode = "static" | "scenes";
 
 export const DEFAULT_OPTIONS: LedOptions = {
   theme: "ruou-vang",
@@ -144,20 +170,33 @@ export const DEFAULT_OPTIONS: LedOptions = {
   custom: { on: false, bg: "#5a1a24", bg2: "#16060a", text: "#f4e3c1", accent: "#d9b26a" },
   photoY: 0.35,
   photoDim: 0.5,
+  backdrop: "plain",
+  speed: 1,
+  mode: "static",
+  sceneSec: 8,
+  show: { date: true, family: true, message: true },
+  dateStyle: "line",
+  lunarOn: true,
 };
 
 /** Kiểu gợi ý: phối sẵn màu, bố cục, font, khung và hiệu ứng. */
-export const LED_PRESETS: { id: string; name: string; opts: Partial<LedOptions> }[] = [
-  { id: "vang-co-dien", name: "Rượu vang cổ điển", opts: { theme: "ruou-vang", layout: "classic", nameFont: "cormorant", frame: "line", effect: "auto", intro: "rise" } },
-  { id: "song-hy", name: "Song Hỷ truyền thống", opts: { theme: "song-hy", layout: "classic", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
-  { id: "champagne", name: "Champagne chữ lồng", opts: { theme: "champagne", layout: "monogram", nameFont: "great-vibes", frame: "line", effect: "auto", intro: "write" } },
-  { id: "vuon-xanh", name: "Vườn xanh khung vòm", opts: { theme: "xanh-sage", layout: "arch", nameFont: "allura", frame: "floral", effect: "auto", intro: "rise" } },
-  { id: "dem-sao", name: "Đêm sao lãng mạn", opts: { theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "write" } },
-  { id: "art-deco", name: "Art Deco sang trọng", opts: { theme: "art-deco", layout: "monogram", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
-  { id: "hoa-hong", name: "Hoa hồng & ảnh cưới", opts: { theme: "hoa-hong", layout: "split", nameFont: "alex-brush", frame: "floral", effect: "auto", intro: "rise" } },
-  { id: "trinh-chieu", name: "Trình chiếu ảnh cưới", opts: { theme: "ruou-vang", layout: "album", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
-  { id: "ghep-anh", name: "Ghép ảnh polaroid", opts: { theme: "champagne", layout: "collage", nameFont: "allura", frame: "line", effect: "auto", intro: "rise" } },
-  { id: "dien-anh", name: "Ảnh nền điện ảnh", opts: { theme: "ngoc-luc-bao", layout: "photo", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
+export const LED_PRESETS: { id: string; name: string; note?: string; opts: Partial<LedOptions> }[] = [
+  { id: "tinh-tu", name: "Tinh Tú · sao rơi", note: "Trần và thảm sao lấp lánh", opts: { backdrop: "starfall", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "ngan-ha", name: "Ngân Hà", note: "Dải ngân hà vắt chéo bầu trời", opts: { backdrop: "galaxy", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "troi-sao", name: "Trời Sao", note: "Viền kim tuyến, sao băng", opts: { backdrop: "nightsky", theme: "bac", layout: "monogram", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true } } },
+  { id: "sao-bang", name: "Sao Băng", note: "Sao rơi xuống đĩa ngân hà", opts: { backdrop: "meteor", theme: "bac", layout: "monogram", nameFont: "allura", frame: "none", effect: "auto", intro: "write", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "lua-trang", name: "Lụa Trắng", note: "Satin trắng cho tiệc ban ngày", opts: { backdrop: "silk", theme: "champagne", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true } } },
+  { id: "lua-do", name: "Lụa Đỏ", note: "Satin đỏ rực rỡ, ấm áp", opts: { backdrop: "silk", theme: "song-hy", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true } } },
+  { id: "vang-co-dien", name: "Rượu vang cổ điển", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "ruou-vang", layout: "classic", nameFont: "cormorant", frame: "line", effect: "auto", intro: "rise" } },
+  { id: "song-hy", name: "Song Hỷ truyền thống", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "song-hy", layout: "classic", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
+  { id: "champagne", name: "Champagne chữ lồng", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "champagne", layout: "monogram", nameFont: "great-vibes", frame: "line", effect: "auto", intro: "write" } },
+  { id: "vuon-xanh", name: "Vườn xanh khung vòm", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "xanh-sage", layout: "arch", nameFont: "allura", frame: "floral", effect: "auto", intro: "rise" } },
+  { id: "dem-sao", name: "Đêm sao lãng mạn", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "write" } },
+  { id: "art-deco", name: "Art Deco sang trọng", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "art-deco", layout: "monogram", nameFont: "playfair", frame: "deco", effect: "auto", intro: "glow" } },
+  { id: "hoa-hong", name: "Hoa hồng & ảnh cưới", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "hoa-hong", layout: "split", nameFont: "alex-brush", frame: "floral", effect: "auto", intro: "rise" } },
+  { id: "trinh-chieu", name: "Trình chiếu ảnh cưới", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "ruou-vang", layout: "album", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
+  { id: "ghep-anh", name: "Ghép ảnh polaroid", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "champagne", layout: "collage", nameFont: "allura", frame: "line", effect: "auto", intro: "rise" } },
+  { id: "dien-anh", name: "Ảnh nền điện ảnh", opts: { backdrop: "plain", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true }, theme: "ngoc-luc-bao", layout: "photo", nameFont: "great-vibes", frame: "none", effect: "dust", intro: "write" } },
 ];
 
 /* ---------------- Khổ màn hình ---------------- */
@@ -609,6 +648,22 @@ function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock
 
 /* ---------------- Chữ ---------------- */
 
+/** Ngắt câu thành tối đa 3 dòng vừa bề ngang. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(next).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
+    } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 3);
+}
+
 function setSpacing(ctx: CanvasRenderingContext2D, px: number) {
   if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${px}px`;
 }
@@ -777,11 +832,43 @@ function drawCollage(ctx: CanvasRenderingContext2D, r: Box, photos: NonNullable<
   });
 }
 
+/** Tông của nền có chất liệu, lấy từ bảng màu đang chọn. */
+function backdropTone(p: Palette): Tone {
+  return {
+    sky: p.light ? mix(p.accent, "#04050a", 0.86) : mix(p.bg[0], "#02030a", 0.5),
+    star: p.light ? "#ffffff" : mix(p.particle, "#ffffff", 0.6),
+    glow: mix(p.light ? p.accent : p.bg[0], "#d6e0ff", 0.55),
+    silk: p.light ? [mix(p.bg[1], "#3a2c1c", 0.18), p.bg[0], "#ffffff"] : [mix(p.bg[1], "#000000", 0.3), p.bg[0], mix(p.bg[0], "#ffffff", 0.55)],
+  };
+}
+
+type Block = "mono" | "eyebrow" | "names" | "date" | "lunar" | "time" | "venue" | "family" | "bigMessage" | "message" | "namesSmall";
+
+/** Danh sách cảnh khi chuyển cảnh (bỏ cảnh không có nội dung hoặc đã tắt). */
+export function ledScenes(data: LedData, opts: LedOptions): Block[][] {
+  const show = opts.show ?? DEFAULT_OPTIONS.show;
+  const scenes: Block[][] = [["mono", "eyebrow", "names"]];
+  if (show.date && data.date) scenes.push(["date", "lunar", "time", "venue"]);
+  if (show.family && [data.groomFather, data.groomMother, data.brideFather, data.brideMother].some((x) => x?.trim())) scenes.push(["family"]);
+  if (show.message) scenes.push(["bigMessage", "namesSmall"]);
+  return scenes;
+}
+
+/** Độ dài một vòng video: chuyển cảnh thì bằng số cảnh × thời lượng mỗi cảnh. */
+export function ledLoopMs(data: LedData, opts: LedOptions, staticMs: number) {
+  return opts.mode === "scenes" ? ledScenes(data, opts).length * (opts.sceneSec || 8) * 1000 : staticMs;
+}
+
 export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, data: LedData, opts: LedOptions, loopMs: number, photos: NonNullable<LedPhoto>[] = []) {
+  if (!(loopMs > 0)) loopMs = 15000;
+  if (!Number.isFinite(t)) t = 0;
   const c: Clock = { t, loop: loopMs, P: loopMs > 0 ? fract(t / loopMs) : 0, L: loopMs / 1000 };
   const p = palette(opts);
   const unitAll = Math.min(W, H);
-  const effect = opts.effect === "auto" ? p.effect : opts.effect;
+  const bd: LedBackdrop = opts.backdrop ?? "plain";
+  const darkBd = LED_BACKDROPS[bd].dark;
+  // Nền có chất liệu đã lấp lánh sẵn: "tự động" thì không thêm hạt
+  const effect = opts.effect === "auto" ? (bd === "plain" ? p.effect : "none") : opts.effect;
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -797,7 +884,10 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const onPhoto = (opts.layout === "photo" || opts.layout === "album") && hasPhoto;
   const ink: Ink = onPhoto
     ? { text: "#fffaf3", soft: "rgba(255,250,243,.84)", name: p.light ? "#fff6e6" : p.nameColor, accent: p.light ? mix(p.accent, "#ffffff", 0.45) : p.accent, metallic: p.metallic }
-    : { text: p.text, soft: p.soft, name: p.nameColor, accent: p.accent, metallic: p.metallic };
+    : darkBd && p.light
+      ? // Bảng màu sáng trên nền trời đêm: đổi sang chữ sáng
+        { text: "#f6f3ee", soft: "rgba(246,243,238,.8)", name: "#fbf6ec", accent: mix(p.accent, "#ffffff", 0.45), metallic: p.metallic }
+      : { text: p.text, soft: p.soft, name: p.nameColor, accent: p.accent, metallic: p.metallic };
 
   // 1. Nền
   if (onPhoto) {
@@ -820,6 +910,8 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = rgba(p.bg[1], album ? 0.12 : 0.22);
     ctx.fillRect(0, 0, W, H);
+  } else if (bd !== "plain") {
+    drawBackdrop(ctx, W, H, c, bd, backdropTone(p), opts.density, opts.speed ?? 1);
   } else {
     drawBackground(ctx, W, H, c, p);
     drawMotif(ctx, W, H, c, p);
@@ -898,8 +990,29 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const unit = Math.min(bw, bh);
   const wideBox = bw / bh > 2.2;
   const tallBox = bh > bw * 1.15;
+  // Tĩnh: mọi khối cùng lúc. Chuyển cảnh: chỉ khối của cảnh hiện tại, thời gian tính lại từ đầu cảnh.
+  const scenesMode = opts.mode === "scenes";
+  const show = opts.show ?? DEFAULT_OPTIONS.show;
+  let blocks: Block[];
+  let tt = t;
+  let LL = loopMs;
+  if (scenesMode) {
+    const list = ledScenes(data, opts);
+    const sceneMs = loopMs / list.length;
+    const i = Math.max(0, Math.min(list.length - 1, Math.floor(t / sceneMs) || 0));
+    blocks = list[i] ?? list[0];
+    tt = t - i * sceneMs;
+    LL = sceneMs;
+  } else {
+    blocks = ["mono", "eyebrow", "names"];
+    if (show.date) blocks.push("date", "lunar");
+    blocks.push("time", "venue");
+    if (show.family) blocks.push("family");
+    if (show.message) blocks.push("message");
+  }
   const monoLayout = opts.layout === "monogram";
-  const monoSide = monoLayout && (wideBox || (!tallBox && bw / bh > 1.45));
+  // Chữ lồng đặt bên trái chữ khi khung rộng; cảnh không có chữ lồng thì chữ về giữa
+  const monoSide = monoLayout && blocks.includes("mono") && (wideBox || (!tallBox && bw / bh > 1.45));
   const monoR = monoSide ? Math.min(bh * 0.3, bw * 0.15) : 0;
   const maxW = (bw - monoR * 2.6) * 0.94;
   const textCx = bcx + monoR * 1.3;
@@ -907,11 +1020,15 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const bride = data.bride.trim() || "Cô dâu";
   const { weekday, dots } = formatViDate(data.date);
   const dateLine = [weekday, dots].filter(Boolean).join("  ·  ");
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data.date);
+  const dp = dm ? { y: dm[1], m: String(+dm[2]), d: String(+dm[3]) } : null;
+  const lunar = (data.lunar ?? "").trim() || lunarText(data.date);
   const nf = LED_FONTS[opts.nameFont];
   const sub = (s: number, w = 500) => (opts.subFont === "serif" ? `${w + 100} ${s * 1.12}px "Cormorant Garamond", Georgia, serif` : `${w} ${s}px "Be Vietnam Pro", system-ui, sans-serif`);
   const subItalic = (s: number) => `italic 500 ${s * 1.15}px "Cormorant Garamond", Georgia, serif`;
 
-  const build = (k: number): Row[] => {
+  const build = (k: number, blocks: Block[]): Row[] => {
+    const has = (b: Block) => blocks.includes(b);
     const s = (v: number) => v * k;
     const eyebrowSize = s(unit * (wideBox ? 0.07 : 0.042));
     const nameSize = s(unit * (wideBox ? 0.3 : tallBox ? 0.19 : 0.17) * opts.textScale * nf.scale * (monoLayout ? 0.82 : 1));
@@ -919,11 +1036,11 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     const smallSize = s(unit * (wideBox ? 0.055 : 0.034));
     const rows: Row[] = [];
     const lw = Math.max(1, unit * 0.0022);
-    if (monoLayout && !monoSide) {
+    if (has("mono") && monoLayout && !monoSide) {
       const R = s(unit * (tallBox ? 0.2 : 0.15));
       rows.push({ h: R * 2.55, draw: (y) => drawMonogram(ctx, textCx, y - R * 1.15, R, mono, c, p, opts, ink) });
     }
-    if (data.eyebrow.trim()) {
+    if (has("eyebrow") && data.eyebrow.trim()) {
       rows.push({
         h: eyebrowSize * 2.4,
         draw: (y) => {
@@ -945,7 +1062,9 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         fillName(ctx, text, textCx, y, unit, c, p, ink.name, ink.metallic);
       },
     });
-    if (wideBox || (monoLayout && !tallBox)) {
+    if (!has("names")) {
+      // không có tên đôi trong cảnh này
+    } else if (wideBox || (monoLayout && !tallBox)) {
       rows.push(nameRow(`${groom}  &  ${bride}`));
     } else {
       rows.push(nameRow(groom));
@@ -959,7 +1078,46 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
       });
       rows.push(nameRow(bride));
     }
-    if (dateLine) {
+    if (has("date") && dateLine && opts.dateStyle === "calendar" && dp) {
+      const big = dateSize * (wideBox ? 3.2 : 4.4);
+      const side = dateSize * 1.15;
+      rows.push({
+        h: dateSize * 2.4,
+        draw: (y) => {
+          setSpacing(ctx, dateSize * 0.5);
+          ctx.font = sub(dateSize * 0.95, 600);
+          const wd = weekday.toUpperCase();
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(wd, textCx, y);
+          const w = ctx.measureText(wd).width;
+          setSpacing(ctx, 0);
+          ornament(ctx, textCx, y - dateSize * 0.33, unit * 0.05, w / 2 + unit * 0.025, rgba(ink.accent, 0.8), lw);
+        },
+      });
+      rows.push({
+        h: big * 1.12,
+        draw: (y) => {
+          // Số kiểu cao đều (Cormorant dùng số kiểu cũ, thấp như chữ thường)
+          ctx.font = `400 ${big}px "Playfair Display", Georgia, serif`;
+          const dayW = ctx.measureText(dp.d).width;
+          fillName(ctx, dp.d, textCx, y, unit, c, p, ink.name, ink.metallic);
+          setSpacing(ctx, side * 0.45);
+          ctx.font = sub(side, 500);
+          ctx.fillStyle = ink.text;
+          const gap = dayW / 2 + side * 1.4;
+          const yy = y - big * 0.3;
+          ctx.textAlign = "right";
+          ctx.fillText(`THÁNG ${dp.m}`, textCx - gap, yy);
+          ctx.textAlign = "left";
+          ctx.fillText(`NĂM ${dp.y}`, textCx + gap, yy);
+          ctx.textAlign = "center";
+          setSpacing(ctx, 0);
+          ctx.fillStyle = rgba(ink.accent, 0.7);
+          ctx.fillRect(textCx - gap - side * 0.2 - side * 6.2, yy + side * 0.45, side * 6.2, lw);
+          ctx.fillRect(textCx + gap + side * 0.2, yy + side * 0.45, side * 6.2, lw);
+        },
+      });
+    } else if (has("date") && dateLine) {
       rows.push({
         h: dateSize * 2.7,
         draw: (y) => {
@@ -975,7 +1133,17 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         },
       });
     }
-    if (data.time.trim() && !album) {
+    if (has("lunar") && opts.lunarOn !== false && lunar) {
+      rows.push({
+        h: smallSize * 2.3,
+        draw: (y) => {
+          fitFont(ctx, lunar, subItalic, smallSize * 1.25, maxW);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(lunar, textCx, y);
+        },
+      });
+    }
+    if (has("time") && data.time.trim() && !album) {
       rows.push({
         h: smallSize * 1.9,
         draw: (y) => {
@@ -987,7 +1155,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         },
       });
     }
-    if (data.venue.trim() && !album) {
+    if (has("venue") && data.venue.trim() && !album) {
       rows.push({
         h: smallSize * 1.9,
         draw: (y) => {
@@ -997,7 +1165,70 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         },
       });
     }
-    if (data.message.trim() && !album) {
+    if (has("family")) {
+      const sides = [
+        { title: "NHÀ TRAI", lines: [data.groomFather, data.groomMother].map((x) => x?.trim()).filter(Boolean) as string[] },
+        { title: "NHÀ GÁI", lines: [data.brideFather, data.brideMother].map((x) => x?.trim()).filter(Boolean) as string[] },
+      ].filter((x) => x.lines.length);
+      const fs = smallSize * (blocks.length === 1 ? 1.75 : 1);
+      const n = Math.max(1, ...sides.map((x) => x.lines.length));
+      if (sides.length) {
+        rows.push({
+          h: fs * (2.6 + n * 1.75),
+          draw: (y) => {
+            const top = y - fs * (1.6 + n * 1.75);
+            const colW = sides.length === 2 ? maxW * 0.46 : maxW;
+            sides.forEach((sd, i) => {
+              const cx = sides.length === 2 ? textCx + (i ? 1 : -1) * maxW * 0.25 : textCx;
+              setSpacing(ctx, fs * 0.4);
+              ctx.font = sub(fs * 0.85, 600);
+              ctx.fillStyle = ink.accent;
+              ctx.fillText(sd.title, cx, top + fs);
+              setSpacing(ctx, 0);
+              sd.lines.forEach((ln, j) => {
+                fitFont(ctx, ln, (z) => sub(z, 500), fs * 1.05, colW);
+                ctx.fillStyle = ink.text;
+                ctx.fillText(ln, cx, top + fs * (2.9 + j * 1.75));
+              });
+            });
+            if (sides.length === 2) {
+              ctx.fillStyle = rgba(ink.accent, 0.5);
+              ctx.fillRect(textCx - lw / 2, top + fs * 0.2, lw, fs * (1.6 + n * 1.75));
+            }
+          },
+        });
+      }
+    }
+    if (has("bigMessage")) {
+      const text = data.message.trim() || "Cảm ơn quý khách đã đến chung vui cùng gia đình";
+      const msgSize = nameSize * 0.48;
+      ctx.font = nf.css(msgSize);
+      const lines = wrap(ctx, text, maxW * 0.9);
+      rows.push({
+        h: msgSize * 1.25 * lines.length + msgSize * 0.4,
+        draw: (y) => {
+          ctx.font = nf.css(msgSize);
+          ctx.fillStyle = ink.name;
+          lines.forEach((ln, j) => ctx.fillText(ln, textCx, y - msgSize * 1.25 * (lines.length - 1 - j)));
+        },
+      });
+    }
+    if (has("namesSmall")) {
+      rows.push({
+        h: smallSize * 3,
+        draw: (y) => {
+          const text = `${groom}  &  ${bride}`.toUpperCase();
+          setSpacing(ctx, smallSize * 0.35);
+          fitFont(ctx, text, (z) => sub(z, 500), smallSize, maxW * 0.8);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(text, textCx, y);
+          const w = ctx.measureText(text).width;
+          setSpacing(ctx, 0);
+          ornament(ctx, textCx, y - smallSize * 0.36, unit * 0.05, w / 2 + unit * 0.03, rgba(ink.accent, 0.8), lw);
+        },
+      });
+    }
+    if (has("message") && data.message.trim() && !album) {
       rows.push({
         h: smallSize * 2.6,
         draw: (y) => {
@@ -1010,12 +1241,17 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     return rows;
   };
 
-  let rows = build(1);
+  let rows = build(1, blocks);
   const total0 = rows.reduce((n, r) => n + r.h, 0);
-  if (total0 > bh) rows = build(bh / total0);
+  if (total0 > bh) rows = build(bh / total0, blocks);
   const total = rows.reduce((n, r) => n + r.h, 0);
 
-  if (monoSide) drawMonogram(ctx, bcx - bw / 2 + monoR * 1.2, box.y + box.h / 2, monoR, mono, c, p, opts, ink);
+  if (monoSide) {
+    ctx.save();
+    if (scenesMode && opts.intro !== "none") ctx.globalAlpha = reveal(tt, 0, LL);
+    drawMonogram(ctx, bcx - bw / 2 + monoR * 1.2, box.y + box.h / 2, monoR, mono, c, p, opts, ink);
+    ctx.restore();
+  }
 
   if (onPhoto) {
     ctx.shadowColor = "rgba(0,0,0,.45)";
@@ -1024,7 +1260,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   let y = box.y + (box.h - total) / 2;
   rows.forEach((r, i) => {
     y += r.h;
-    const a = opts.intro === "none" ? 1 : reveal(t, i, loopMs);
+    const a = opts.intro === "none" ? (scenesMode ? reveal(tt, 0, LL, true) : 1) : reveal(tt, i, LL);
     if (a <= 0.001) return;
     ctx.save();
     ctx.globalAlpha = opts.intro === "write" ? Math.min(1, a * 2) : a;
@@ -1048,8 +1284,8 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
 }
 
 /** Độ hiện của dòng thứ i: hiện dần lúc mở đầu, mờ đi ở 1,2 giây cuối vòng lặp. */
-function reveal(t: number, i: number, loopMs: number) {
-  const inA = easeOut((t - 500 - i * 380) / 1400);
+function reveal(t: number, i: number, loopMs: number, fadeOnly = false) {
+  const inA = fadeOnly ? easeOut(t / 700) : easeOut((t - 500 - i * 380) / 1400);
   const out = 1 - clamp01((t - (loopMs - 1200)) / 1000);
   return Math.min(inA, out);
 }
@@ -1063,5 +1299,6 @@ export async function loadLedFonts(nameFont: LedFontId, text: string) {
     document.fonts.load('600 64px "Cormorant Garamond"', text).catch(() => null),
     document.fonts.load('italic 500 64px "Cormorant Garamond"', text).catch(() => null),
     document.fonts.load('500 32px "Be Vietnam Pro"', text).catch(() => null),
+    document.fonts.load('400 64px "Playfair Display"', "0123456789").catch(() => null),
   ]);
 }

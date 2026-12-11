@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { LedStudio } from "@/components/tools/LedStudio";
+import { LedGallery } from "@/components/tools/LedGallery";
 
 export const metadata = {
   title: "Màn hình LED đám cưới miễn phí",
-  description: "Tạo nền màn hình LED tiệc cưới: tên cô dâu chú rể, ảnh cưới, chữ lồng, 11 bảng màu và nhiều hiệu ứng. Tải video MP4 hoặc ảnh PNG đúng khổ màn hình. Miễn phí, không cần đăng ký.",
+  description: "Tạo nền màn hình LED tiệc cưới: sao rơi, ngân hà, lụa satin, tên cô dâu chú rể, ngày cưới kèm âm lịch và tên hai họ. Có link trình chiếu kèm mã QR, tải video MP4 hoặc ảnh PNG. Miễn phí, không cần đăng ký.",
 };
 
 export default function LedPage() {
@@ -16,19 +16,27 @@ export default function LedPage() {
             Màn hình LED <em className="text-[#d8cdbf]">cho ngày cưới</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/70">
-            Chọn một phong cách, thêm ảnh cưới, chỉnh màu, font chữ, khung viền và hiệu ứng theo ý hai bạn. Tải video lặp liền mạch hoặc ảnh PNG đúng khổ màn LED của nhà hàng.
+            Sao rơi, ngân hà hay lụa satin, mang tên hai bạn. Ngày cưới kèm âm lịch tự tính, tên hai họ lần lượt hiện ra như một thước phim. Lưu lại để có link trình chiếu kèm mã QR, hoặc tải video đúng khổ màn LED của nhà hàng.
           </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/man-hinh-led/thiet-ke" className="inline-flex min-h-12 items-center rounded-full bg-[#f3ece3] px-6 font-semibold text-[#1d1a17] hover:bg-white">
+              Tạo màn hình miễn phí
+            </Link>
+            <a href="#mau" className="inline-flex min-h-12 items-center rounded-full border border-white/30 px-6 font-semibold text-white hover:bg-white/10">
+              Xem các mẫu
+            </a>
+          </div>
         </div>
       </section>
-      <section className="bg-[#f6f2ec] px-4 py-12 lg:py-16">
+      <section id="mau" className="scroll-mt-20 bg-[#f6f2ec] px-4 py-12 lg:py-16">
         <div className="mx-auto max-w-6xl">
-          <LedStudio />
+          <LedGallery />
         </div>
       </section>
       <section className="bg-white px-4 py-16">
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-3">
           {[
-            ["Gửi file cho nhà hàng", "Video là file MP4 (hoặc WebM trên một số trình duyệt), chép vào USB hoặc gửi qua Zalo cho bộ phận kỹ thuật của nhà hàng."],
+            ["Trình chiếu bằng link", "Lưu màn hình để có link riêng kèm mã QR. Mở link trên máy tính nối màn LED, bấm toàn màn hình là xong; sửa lại thì link tự cập nhật. Cần file thì tải video MP4 chép vào USB."],
             ["Chọn đúng khổ màn hình", "Hỏi nhà hàng độ phân giải màn LED. Màn ngang thông thường dùng 16:9, màn dài sau sân khấu dùng 3:1; màn có kích thước lạ thì tự nhập số điểm ảnh."],
             ["Đã có thiệp mời online?", "Dùng cùng tên và ngày cưới trên thiệp để khách nhận ra ngay khi bước vào sảnh."],
           ].map(([title, body]) => (
