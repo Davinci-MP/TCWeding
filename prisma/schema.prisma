@@ -270,3 +270,21 @@ model GiftBill {
   data      Bytes
   createdAt DateTime   @default(now())
 }
+
+/// Màn hình LED đã lưu. Không cần tài khoản: ai giữ link chỉnh sửa (id ngẫu nhiên, khó đoán) thì sửa được;
+/// link trình chiếu dùng slug ngắn, chỉ xem. visitorId (cookie ẩn danh) để liệt kê màn hình đã lưu trên máy này.
+model LedScreen {
+  id        String   @id
+  slug      String   @unique
+  visitorId String?
+  userId    String?
+  title     String
+  data      String // JSON: { data, opts, ratio, customSize, seconds }
+  photos    String   @default("[]") // JSON: URL ảnh đã tải lên
+  views     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([visitorId])
+  @@index([userId])
+}
