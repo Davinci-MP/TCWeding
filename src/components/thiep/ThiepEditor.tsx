@@ -6,10 +6,11 @@ import { submitThiepAction } from "@/app/actions/thiep";
 import { TemplateThumb } from "@/components/TemplateThumb";
 import { chip, EditorFrame, Field, FullIcon, Group, type EditorPanel } from "@/components/tools/editorUi";
 import { BankSelect } from "@/components/editor/BankSelect";
+import { setFrame, type ImgFrame } from "@/lib/imageFrame";
 import { DEMO_COUPLE, EFFECT_LABELS, SECTION_LABELS, uid, youtubeId } from "@/lib/invitation";
 import { getTemplateDef } from "@/templates/registry";
 import { lunarText } from "@/lib/lunar";
-import { FOCUS_POS, HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, SLIDE_STYLES, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
+import { HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, SLIDE_STYLES, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
 import { TRACKS } from "@/templates/music/tracks";
 import { FRAME_MSG } from "./DraftFrame";
 import { HeartIcon, type TplLite } from "./TemplateCard";
@@ -44,6 +45,9 @@ const SLOT_SHORT: Record<PhotoSlot, string> = { cover: "Bìa", feature: "Giữa 
 /** Cuộn thiệp xem trước tới một vị trí (ảnh bìa, ảnh giữa thiệp, phần cảm ơn, album). */
 const PREVIEW_SCROLL = "tcw-preview-scroll";
 const previewScroll = (target: string) => window.dispatchEvent(new CustomEvent(PREVIEW_SCROLL, { detail: target }));
+/** Bật chế độ kéo căn ảnh trên thiệp xem trước, có thể kèm cuộn tới một ảnh. */
+const PREVIEW_EDIT = "tcw-preview-edit";
+const editPhotosAt = (target?: string) => window.dispatchEvent(new CustomEvent(PREVIEW_EDIT, { detail: target ?? "" }));
 
 const money = (n: number) => `${n.toLocaleString("vi-VN")}đ`;
 const SHOWN = 12;
@@ -55,6 +59,27 @@ export function ThiepEditor({ templates, library, price, studioName }: ThiepEdit
   const [savedLocal, setSavedLocal] = useState(true);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  const [editPhotos, setEditPhotos] = useState(false);
+
+  // Khung xem trước gửi cách căn ảnh khách vừa kéo → lưu vào bản nháp
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.type !== `${FRAME_MSG}-frame`) return;
+      const key = String(e.data.key);
+      setD((x) => (x ? { ...x, frames: setFrame(x.frames, key, (e.data.frame as ImgFrame | null) ?? null) } : x));
+    };
+    const onEdit = (e: Event) => {
+      setEditPhotos(true);
+      const target = (e as CustomEvent<string>).detail;
+      if (target) setTimeout(() => previewScroll(target), 50);
+    };
+    window.addEventListener("message", on);
+    window.addEventListener(PREVIEW_EDIT, onEdit);
+    return () => {
+      window.removeEventListener("message", on);
+      window.removeEventListener(PREVIEW_EDIT, onEdit);
+    };
+  }, []);
 
   // Nháp trên máy; mẫu trên URL (?mau=tc-02) được ưu tiên
   useEffect(() => {
@@ -129,10 +154,21 @@ export function ThiepEditor({ templates, library, price, studioName }: ThiepEdit
           <span>Bấm vào thiệp để thử nhạc, chỉ đường, xác nhận tham dự</span>
         </>
       }
-      preview={<PhonePreview draft={d} />}
+      preview={<PhonePreview draft={d} edit={editPhotos} />}
       controls={
         <>
-          <p className="min-w-0 truncate text-sm text-zinc-600">{selected ? `${templateCode(selected.id)} · ${selected.category}` : "Chọn một mẫu để bắt đầu"}</p>
+          <button
+            type="button"
+            onClick={() => setEditPhotos((x) => !x)}
+            aria-pressed={editPhotos}
+            disabled={!selected}
+            className={`inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 text-sm font-semibold transition disabled:cursor-default disabled:opacity-50 ${editPhotos ? "bg-amber-400 text-zinc-900 hover:bg-amber-300" : "border border-zinc-300 bg-white hover:bg-zinc-50"}`}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+            </svg>
+            {editPhotos ? "Xong căn ảnh" : "Căn ảnh trên thiệp"}
+          </button>
           <a href="/thiep#xem" target="_blank" rel="noopener" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-black">
             <FullIcon /> Xem toàn màn hình
           </a>
@@ -166,7 +202,7 @@ const PHONE_W = 390;
 const PHONE_H = 844;
 const BEZEL = 12;
 
-function PhonePreview({ draft }: { draft: ThiepDraft }) {
+function PhonePreview({ draft, edit }: { draft: ThiepDraft; edit: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [scale, setScale] = useState(0.6);
@@ -190,6 +226,11 @@ function PhonePreview({ draft }: { draft: ThiepDraft }) {
     const t = setTimeout(post, 250);
     return () => clearTimeout(t);
   }, [draft]);
+  const editRef = useRef(edit);
+  editRef.current = edit;
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage({ type: `${FRAME_MSG}-edit`, on: edit }, location.origin);
+  }, [edit]);
   useEffect(() => {
     const go = (e: Event) => frame.current?.contentWindow?.postMessage({ type: `${FRAME_MSG}-scroll`, target: (e as CustomEvent<string>).detail }, location.origin);
     window.addEventListener(PREVIEW_SCROLL, go);
@@ -197,7 +238,10 @@ function PhonePreview({ draft }: { draft: ThiepDraft }) {
   }, []);
   useEffect(() => {
     const on = (e: MessageEvent) => {
-      if (e.origin === location.origin && e.data?.type === `${FRAME_MSG}-ready`) frame.current?.contentWindow?.postMessage({ type: FRAME_MSG, draft: latest.current }, location.origin);
+      if (e.origin === location.origin && e.data?.type === `${FRAME_MSG}-ready`) {
+        frame.current?.contentWindow?.postMessage({ type: FRAME_MSG, draft: latest.current }, location.origin);
+        frame.current?.contentWindow?.postMessage({ type: `${FRAME_MSG}-edit`, on: editRef.current }, location.origin);
+      }
     };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
@@ -325,7 +369,13 @@ function CouplePanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
           <Field label="Vài dòng về bản thân">
             <textarea className="input min-h-20" value={d[who].bio} onChange={(e) => person(who, "bio", e.target.value)} maxLength={400} placeholder={who === "groom" ? "Kỹ sư phần mềm, mê cà phê phin buổi sáng…" : "Cô giáo dạy văn, thích hoa cúc hoạ mi…"} />
           </Field>
-          <PersonPhoto value={d[who].photo} photos={d.photos} label={who === "groom" ? "chú rể" : "cô dâu"} onChange={(photo) => person(who, "photo", photo)} />
+          <PersonPhoto
+            value={d[who].photo}
+            photos={d.photos}
+            label={who === "groom" ? "chú rể" : "cô dâu"}
+            onChange={(photo) => setD((x) => (x ? { ...x, [who]: { ...x[who], photo }, frames: setFrame(x.frames, `${who}.photo`, null) } : x))}
+            onAdjust={() => editPhotosAt(`${who}.photo`)}
+          />
         </Group>
       ))}
       {(["groom", "bride"] as const).map((who) => (
@@ -523,7 +573,7 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={u} alt={`Ảnh ${i + 1}`} className={`h-full w-full object-cover transition ${inAlbum(u) ? "" : "opacity-40 grayscale"}`} />
                   {tags.length > 0 && <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white">{tags.join(" · ")}</span>}
-                  <button type="button" onClick={() => set({ photos: photos.filter((x) => x !== u) })} aria-label={`Bỏ ảnh ${i + 1}`} className="absolute right-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/90 text-xs shadow">
+                  <button type="button" onClick={() => set({ photos: photos.filter((x) => x !== u), frames: setFrame(d.frames, `gallery:${u}`, null) })} aria-label={`Bỏ ảnh ${i + 1}`} className="absolute right-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/90 text-xs shadow">
                     ✕
                   </button>
                   <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
@@ -564,7 +614,7 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
               <div className="flex items-center gap-3">
                 <button type="button" onClick={() => previewScroll(slot.id)} className="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-zinc-100" aria-label={`Xem ${slot.name} trên thiệp`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {cur ? <img src={cur} alt="" className="h-full w-full object-cover" style={{ objectPosition: FOCUS_POS[d.slotFocus[slot.id]] }} /> : <span className="grid h-full place-items-center text-[10px] text-zinc-400">{photos.length ? "Không dùng" : "Minh hoạ"}</span>}
+                  {cur ? <img src={cur} alt="" className="h-full w-full object-cover" style={d.frames[slot.id] ? { objectPosition: `${d.frames[slot.id].x}% ${d.frames[slot.id].y}%` } : undefined} /> : <span className="grid h-full place-items-center text-[10px] text-zinc-400">{photos.length ? "Không dùng" : "Minh hoạ"}</span>}
                 </button>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{slot.name}</p>
@@ -588,11 +638,11 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
               {picking === slot.id && (
                 <div className="mt-3 space-y-3">
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => set({ slots: { ...d.slots, [slot.id]: "" } })} className={chip(!chosen || (chosen !== "none" && !photos.includes(chosen)))}>
+                    <button type="button" onClick={() => set({ slots: { ...d.slots, [slot.id]: "" }, frames: setFrame(d.frames, slot.id, null) })} className={chip(!chosen || (chosen !== "none" && !photos.includes(chosen)))}>
                       Tự động
                     </button>
                     {slot.optional && (
-                      <button type="button" onClick={() => set({ slots: { ...d.slots, [slot.id]: "none" } })} className={chip(chosen === "none")}>
+                      <button type="button" onClick={() => set({ slots: { ...d.slots, [slot.id]: "none" }, frames: setFrame(d.frames, slot.id, null) })} className={chip(chosen === "none")}>
                         Không dùng
                       </button>
                     )}
@@ -602,7 +652,7 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
                       <li key={u}>
                         <button
                           type="button"
-                          onClick={() => set({ slots: { ...d.slots, [slot.id]: u } })}
+                          onClick={() => set({ slots: { ...d.slots, [slot.id]: u }, frames: d.slots[slot.id] === u ? d.frames : setFrame(d.frames, slot.id, null) })}
                           aria-pressed={cur === u && chosen === u}
                           aria-label={`Dùng ảnh ${i + 1} cho ${slot.name}`}
                           className={`block aspect-square w-full cursor-pointer overflow-hidden rounded-md ring-offset-1 ${chosen === u ? "ring-2 ring-zinc-900" : "hover:opacity-80"}`}
@@ -616,13 +666,15 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
                 </div>
               )}
               {cur && (
-                <div className="mt-3 flex items-center gap-2 text-xs">
-                  <span className="text-zinc-500">Giữ phần</span>
-                  {(["top", "center", "bottom"] as const).map((f) => (
-                    <button key={f} type="button" onClick={() => set({ slotFocus: { ...d.slotFocus, [slot.id]: f } })} className={chip(d.slotFocus[slot.id] === f)}>
-                      {f === "top" ? "Trên" : f === "center" ? "Giữa" : "Dưới"}
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <button type="button" onClick={() => editPhotosAt(slot.id)} className="min-h-9 cursor-pointer text-xs font-medium underline-offset-4 hover:underline">
+                    Kéo căn ảnh này trên thiệp
+                  </button>
+                  {d.frames[slot.id] && (
+                    <button type="button" onClick={() => set({ frames: setFrame(d.frames, slot.id, null) })} className="min-h-9 cursor-pointer text-xs text-zinc-500 underline-offset-4 hover:underline">
+                      Đặt lại cách căn
                     </button>
-                  ))}
+                  )}
                 </div>
               )}
             </section>
@@ -684,7 +736,7 @@ function StoryPanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
               <Field label="Kể lại">
                 <textarea className="input min-h-20" value={x.content} onChange={(e) => upd({ content: e.target.value })} maxLength={600} />
               </Field>
-              <PersonPhoto value={x.photo} photos={d.photos} label="cột mốc" onChange={(photo) => upd({ photo })} />
+              <PersonPhoto value={x.photo} photos={d.photos} label="cột mốc" onChange={(photo) => upd({ photo })} onAdjust={() => editPhotosAt(`story.${x.id}`)} />
             </>
           )}
         />
@@ -884,7 +936,7 @@ function ItemList<T extends { id: string }>({
 }
 
 /** Một ảnh riêng (ảnh chú rể, cô dâu, cột mốc chuyện tình). */
-function PersonPhoto({ value, label, onChange, photos = [] }: { value: string; label: string; onChange: (url: string) => void; photos?: string[] }) {
+function PersonPhoto({ value, label, onChange, onAdjust, photos = [] }: { value: string; label: string; onChange: (url: string) => void; onAdjust?: () => void; photos?: string[] }) {
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState(false);
   const [err, setErr] = useState("");
@@ -903,6 +955,11 @@ function PersonPhoto({ value, label, onChange, photos = [] }: { value: string; l
       {value && (
         <button type="button" onClick={() => onChange("")} className="min-h-10 cursor-pointer px-2 text-sm text-zinc-500 hover:text-red-700">
           Xoá
+        </button>
+      )}
+      {onAdjust && (
+        <button type="button" onClick={onAdjust} className="min-h-10 cursor-pointer px-1 text-sm underline-offset-4 hover:underline">
+          Căn trên thiệp
         </button>
       )}
       {photos.length > 0 && (
