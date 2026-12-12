@@ -288,3 +288,20 @@ model LedScreen {
   @@index([visitorId])
   @@index([userId])
 }
+
+/// Slideshow ảnh cưới đã lưu: cùng cách lưu với màn hình LED (mã chỉnh sửa + link trình chiếu /chieu/<slug>).
+model Slideshow {
+  id        String   @id
+  slug      String   @unique
+  visitorId String?
+  userId    String?
+  title     String
+  data      String // JSON: { text, opts, captions, music }
+  photos    String   @default("[]") // JSON: URL ảnh đã tải lên, theo thứ tự chiếu
+  views     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([visitorId])
+  @@index([userId])
+}

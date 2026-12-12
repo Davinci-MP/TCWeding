@@ -34,6 +34,16 @@ export function newSlug(len = 7) {
   const bytes = randomBytes(len);
   return Array.from(bytes, (b) => ALPHA[b % ALPHA.length]).join("");
 }
+/** Link /chieu/<slug> dùng chung cho màn hình LED và slideshow, nên mã phải chưa có ở cả hai bảng. */
+export async function uniqueSlug() {
+  for (let i = 0; i < 6; i++) {
+    const slug = newSlug();
+    const [a, b] = await Promise.all([db.ledScreen.findUnique({ where: { slug }, select: { id: true } }), db.slideshow.findUnique({ where: { slug }, select: { id: true } })]);
+    if (!a && !b) return slug;
+  }
+  return newSlug(9);
+}
+
 /** Mã chỉnh sửa: 128 bit ngẫu nhiên, không đoán được. */
 export const newEditId = () => randomBytes(16).toString("base64url");
 

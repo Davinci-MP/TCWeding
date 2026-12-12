@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { newEditId, newSlug, parseSave, titleOf } from "@/lib/ledScreen";
+import { newEditId, parseSave, titleOf, uniqueSlug } from "@/lib/ledScreen";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { ensureVisitorId, readVisitorId } from "@/lib/visitor";
 
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const row = await db.ledScreen.create({
-        data: { id: newEditId(), slug: newSlug(), visitorId: vid, userId: user?.id ?? null, title: titleOf(state), data: JSON.stringify(state), photos: JSON.stringify(photos) },
+        data: { id: newEditId(), slug: await uniqueSlug(), visitorId: vid, userId: user?.id ?? null, title: titleOf(state), data: JSON.stringify(state), photos: JSON.stringify(photos) },
         select: { id: true, slug: true },
       });
       return NextResponse.json(row);

@@ -1,14 +1,12 @@
 import Link from "next/link";
-import { SlideshowStudio } from "@/components/tools/SlideshowStudio";
-import { getMusicLibrary } from "@/lib/settings";
+import { SlideshowList } from "@/components/tools/SlideshowList";
 
 export const metadata = {
   title: "Làm slideshow ảnh cưới miễn phí",
-  description: "Ghép ảnh cưới thành video Full HD có nhạc nền để chiếu ở tiệc cưới. Làm ngay trên trình duyệt, ảnh không tải lên mạng.",
+  description: "Ghép ảnh cưới thành slideshow có nhạc nền để chiếu ở tiệc: phim kể chuyện hoặc chiếu lặp suốt buổi lễ. Lấy link trình chiếu kèm mã QR hoặc tải video Full HD, miễn phí.",
 };
 
-export default async function SlideshowPage() {
-  const library = (await getMusicLibrary()).map(({ id, name, url }) => ({ id, name, url }));
+export default function SlideshowPage() {
   return (
     <>
       <section className="bg-[#1d1a17] px-4 pb-14 pt-14 text-white lg:pt-20">
@@ -18,21 +16,29 @@ export default async function SlideshowPage() {
             Slideshow ảnh cưới <em className="text-[#d8cdbf]">chiếu ở tiệc</em>
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/70">
-            Chọn ảnh, sắp xếp thứ tự, thêm nhạc nền rồi tải về video Full HD. Mở đầu bằng tên hai bạn, khép lại bằng lời cảm ơn khách mời.
+            Chọn một mẫu, thêm ảnh và một dòng kể chuyện cho từng ảnh. Lưu lại để có link trình chiếu kèm mã QR, hoặc tải video Full HD. Không cần tài khoản.
           </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/slideshow/thiet-ke" className="inline-flex min-h-12 items-center rounded-full bg-[#efe7dc] px-6 font-semibold text-[#1d1a17] hover:bg-white">
+              Tạo slideshow miễn phí
+            </Link>
+            <a href="#mau" className="inline-flex min-h-12 items-center rounded-full border border-white/30 px-6 font-semibold text-white hover:border-white">
+              Xem các mẫu
+            </a>
+          </div>
         </div>
       </section>
-      <section className="bg-[#f6f2ec] px-4 py-12 lg:py-16">
+      <section id="mau" className="scroll-mt-16 bg-[#f6f2ec] px-4 py-12 lg:py-16">
         <div className="mx-auto max-w-6xl">
-          <SlideshowStudio library={library} />
+          <SlideshowList />
         </div>
       </section>
       <section className="bg-white px-4 py-16">
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-3">
           {[
             ["Ảnh ngang, ảnh dọc đều đẹp", "Ảnh ngang phủ kín màn hình và trôi nhẹ. Ảnh dọc đặt giữa, nền phía sau làm mờ từ chính bức ảnh."],
-            ["Riêng tư tuyệt đối", "Ảnh được xử lý ngay trong trình duyệt của bạn. TCWedding không nhận, không lưu bất kỳ bức ảnh nào."],
-            ["Mẹo khi chiếu", "Dùng Chrome hoặc Edge trên máy tính để tạo video. Chép file vào USB và thử trên máy chiếu của nhà hàng trước ngày cưới."],
+            ["Trình chiếu bằng link", "Bấm Lưu để có link và mã QR. Mở link trên máy nối máy chiếu, sửa lúc nào link cũng tự cập nhật. Ảnh chỉ tải lên khi bạn bấm Lưu."],
+            ["Mẹo khi chiếu", "Thử link hoặc video trên máy chiếu của nhà hàng trước ngày cưới. Muốn chắc ăn khi mạng yếu, tải video về USB để dự phòng."],
           ].map(([title, body]) => (
             <div key={title}>
               <h2 className="font-serif-display text-2xl font-semibold">{title}</h2>
