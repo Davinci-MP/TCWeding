@@ -410,7 +410,7 @@ export function SlideshowGallery({ names = DEMO_COUPLE.pair }: { names?: string 
 
   function pick(s: SlideStyle) {
     patchDraft({ slideshow: true, slideshowId: s.id });
-    window.location.href = "/thiep#chon";
+    window.location.href = "/thiep/thiet-ke?muc=gui";
   }
   const chip = (active: boolean) => `min-h-10 rounded-full px-4 text-sm transition ${active ? "bg-[#efe7dc] text-[#1d1a17]" : "border border-white/20 text-white/75 hover:border-white/60 hover:text-white"}`;
 

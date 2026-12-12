@@ -35,7 +35,7 @@ export function HomeInvitations({ templates, total }: { templates: TplLite[]; to
         ))}
       </ol>
       <div className="mt-10 flex flex-wrap gap-3">
-        <a href="/thiep#chon" className="inline-flex min-h-12 items-center rounded-full bg-[#d9a0a8] px-7 font-semibold text-[#1d1a17] transition hover:bg-[#e8b6bd]">
+        <a href="/thiep/thiet-ke" className="inline-flex min-h-12 items-center rounded-full bg-[#d9a0a8] px-7 font-semibold text-[#1d1a17] transition hover:bg-[#e8b6bd]">
           Đặt làm thiệp online
         </a>
         <a href="/thiep" className="inline-flex min-h-12 items-center rounded-full border border-white/25 px-7 font-semibold text-white transition hover:border-white/60">

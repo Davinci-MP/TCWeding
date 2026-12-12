@@ -39,8 +39,11 @@ export function EditorFrame<T extends string>(props: {
   error: string;
   dialog?: ReactNode;
   head?: ReactNode;
+  /** Thay nhãn trạng thái lưu mặc định (vd thiệp: "Đã lưu nháp trên máy"). */
+  badge?: { text: string; cls: string };
+  presentLabel?: string;
 }) {
-  const st = statusOf(props.status);
+  const st = props.badge ?? statusOf(props.status);
   const current = props.panels.find((p) => p.id === props.panel)!;
   return (
     <div className="flex h-dvh flex-col bg-[#f4f2ef] text-zinc-900">
@@ -59,7 +62,7 @@ export function EditorFrame<T extends string>(props: {
           </p>
         </div>
         <button type="button" onClick={props.onPresent} className="hidden min-h-10 cursor-pointer items-center gap-2 rounded-full border border-zinc-300 px-4 text-sm font-medium hover:bg-zinc-50 sm:inline-flex">
-          <FullIcon /> Trình chiếu
+          <FullIcon /> {props.presentLabel ?? "Trình chiếu"}
         </button>
         <button type="button" onClick={props.onSave} disabled={props.saveDisabled} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:cursor-default disabled:opacity-60">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

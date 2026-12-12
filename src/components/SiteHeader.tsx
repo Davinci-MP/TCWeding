@@ -89,7 +89,7 @@ export function SiteHeader({ dark = false }: { dark?: boolean }) {
             </div>
           </details>
           <Link
-            href="/thiep#chon"
+            href="/thiep/thiet-ke"
             className={`ml-1 whitespace-nowrap rounded-full px-3 py-2 font-semibold min-[400px]:px-4 transition ${dark ? "bg-[#d8cdbf] text-[#1d1a17] hover:bg-[#ede6dc]" : "bg-brand text-white hover:bg-brand-dark"}`}
           >
             Đặt thiệp<span className="hidden min-[400px]:inline"> & video</span>

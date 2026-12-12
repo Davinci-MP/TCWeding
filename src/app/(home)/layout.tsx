@@ -74,7 +74,7 @@ export default async function HomeLayout({ children }: { children: React.ReactNo
             <Link href="/thiep" className="block hover:text-white">
               Mẫu thiệp cưới online
             </Link>
-            <Link href="/thiep#chon" className="block hover:text-white">
+            <Link href="/thiep/thiet-ke" className="block hover:text-white">
               Đặt làm thiệp
             </Link>
             <Link href="/#slideshow" className="block hover:text-white">

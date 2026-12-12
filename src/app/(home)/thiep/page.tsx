@@ -1,7 +1,5 @@
 import { ThiepApp } from "@/components/thiep/ThiepApp";
 import type { TplLite } from "@/components/thiep/TemplateCard";
-import { settingsError } from "@/lib/orders";
-import { getMusicLibrary, getOrderSettings } from "@/lib/settings";
 import { listTemplates } from "@/lib/templates";
 import { toTplLite } from "@/lib/thiep";
 
@@ -14,19 +12,10 @@ export const metadata = {
  * Một trang, điều hướng bằng #hash giống quocanhwedding.com/thiep:
  * /thiep            thư viện mẫu (thả tim, hộp chi tiết mẫu)
  * /thiep#tc-02      thiệp chạy thật của mẫu TC-02
- * /thiep#chon-tc-02 form điền thông tin, chọn sẵn mẫu TC-02
+ * /thiep#chon-tc-02 (link cũ) chuyển sang trình thiết kế /thiep/thiet-ke?mau=tc-02
  * /thiep#xem        xem trước thiệp với thông tin khách đã điền
  */
 export default async function ThiepPage() {
-  const [templates, library, settings] = await Promise.all([listTemplates(), getMusicLibrary(), getOrderSettings()]);
-  const list: TplLite[] = templates.map(toTplLite);
-  const deposit = settings.enabled && !settingsError(settings) ? settings.deposit : 0;
-  return (
-    <ThiepApp
-      templates={list}
-      library={library.map((t) => ({ id: t.id, name: t.name }))}
-      price={{ price: settings.price, deposit, intro: settings.intro }}
-      studioName="TCWedding"
-    />
-  );
+  const list: TplLite[] = (await listTemplates()).map(toTplLite);
+  return <ThiepApp templates={list} />;
 }
