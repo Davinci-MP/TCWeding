@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import QRCode from "qrcode";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { googleFontsUrl } from "@/lib/fonts";
 import { lunarText } from "@/lib/lunar";
 import { downloadBlob, pickVideoFormat, recordCanvas, slugifyVi } from "@/lib/videoRecorder";
@@ -31,6 +29,7 @@ import {
   type LedRatio,
   type LedThemeId,
 } from "./ledScenes";
+import { Choice, chip, EditorFrame, Field, FullIcon, Group, PlayButton, PresentLinkGroup, ProgressBar, ShareDialog, Slider, Toggle, type EditorPanel } from "./editorUi";
 import { DEFAULT_DESIGN, EYEBROWS, loadPhoto, loadPhotoUrl, MAX_PHOTOS, normalizeDesign, SAMPLE_PHOTOS, sizeOf, thumbOf, type EditorOpts, type LedDesign } from "./ledShared";
 
 const FONTS_HREF = googleFontsUrl(Object.values(LED_FONTS).map((f) => f.family));
@@ -42,7 +41,7 @@ type Pic = { id: string; img: HTMLCanvasElement; thumb: string; url?: string };
 type Panel = "templates" | "content" | "background" | "effects" | "screen";
 type Saved = { id: string; slug: string; photos: string[] };
 
-const PANELS: { id: Panel; label: string; title: string; note: string; icon: ReactNode }[] = [
+const PANELS: EditorPanel<Panel>[] = [
   { id: "templates", label: "Mẫu", title: "Chọn mẫu màn hình", note: "Đổi mẫu vẫn giữ nguyên tên, ngày cưới và ảnh của hai bạn.", icon: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /> },
   { id: "content", label: "Nội dung", title: "Câu chuyện của hai bạn", note: "Thay đổi hiện ngay trên màn hình.", icon: <path d="M5 5h14M12 5v14M9 19h6" /> },
   { id: "background", label: "Nền", title: "Nền & màu sắc", note: "Sao rơi, ngân hà, lụa hay ảnh cưới của hai bạn.", icon: <path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4" /> },
@@ -266,149 +265,99 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
     stageRef.current?.requestFullscreen?.().catch(() => {});
   }
 
-  const status = saving ? { text: "Đang lưu…", cls: "bg-zinc-100 text-zinc-600" } : !saved ? { text: "Chưa lưu", cls: "bg-amber-50 text-amber-700" } : dirty ? { text: "Có thay đổi chưa lưu", cls: "bg-amber-50 text-amber-700" } : { text: "Đã lưu", cls: "bg-emerald-50 text-emerald-700" };
-  const current = PANELS.find((p) => p.id === panel)!;
+  const ratioLabel = design.ratio === "custom" ? `${w}×${h}` : design.ratio;
 
   return (
-    <div className="flex h-dvh flex-col bg-[#f4f2ef] text-zinc-900">
-      <link rel="stylesheet" href={FONTS_HREF} precedence="default" />
-
-      {/* Thanh trên */}
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-zinc-200 bg-white px-3 sm:px-5">
-        <Link href="/man-hinh-led" className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-200 hover:bg-zinc-50" aria-label="Về trang màn hình LED">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-        </Link>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold">Màn hình nền cưới</p>
-          <p className="flex items-center gap-2 truncate text-xs text-zinc-500">
-            <span className="truncate">
-              {presetName(opts)} · {design.ratio === "custom" ? `${w}×${h}` : design.ratio}
-            </span>
-            <span className={`hidden whitespace-nowrap rounded-full px-2 py-0.5 font-medium sm:inline ${status.cls}`}>{status.text}</span>
-          </p>
+    <EditorFrame
+      head={<link rel="stylesheet" href={FONTS_HREF} precedence="default" />}
+      backHref="/man-hinh-led"
+      backLabel="Về trang màn hình LED"
+      title="Màn hình nền cưới"
+      subtitle={`${presetName(opts)} · ${ratioLabel}`}
+      status={{ saving, saved: !!saved, dirty }}
+      saveLabel={saving ? "Đang lưu…" : saved && !dirty ? "Đã lưu" : "Lưu màn hình"}
+      saveDisabled={saving || busy || (!!saved && !dirty)}
+      onSave={save}
+      onPresent={present}
+      panels={PANELS}
+      panel={panel}
+      setPanel={setPanel}
+      error={error}
+      dialog={shareOpen && saved && <ShareDialog slug={saved.slug} editPath={`/man-hinh-led/thiet-ke/${saved.id}`} title="Màn hình đã lưu" onClose={() => setShareOpen(false)} />}
+      previewInfo={
+        <>
+          <span className="flex items-center gap-2">
+            <span className={`h-1.5 w-1.5 rounded-full ${playing ? "bg-emerald-500" : "bg-zinc-400"}`} /> Xem trước trực tiếp
+            <span className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px]">{ratioLabel}</span>
+          </span>
+          <span>
+            {LED_BACKDROPS[opts.backdrop ?? "plain"].name} / {opts.custom.on ? "Màu tự chọn" : LED_THEMES[opts.theme].name}
+          </span>
+        </>
+      }
+      preview={
+        <div
+          ref={stageRef}
+          className="relative flex max-h-full w-full items-center justify-center bg-black shadow-[0_24px_60px_-20px_rgba(0,0,0,.45)] [&:fullscreen]:shadow-none"
+          style={{ aspectRatio: `${w} / ${h}`, maxWidth: h > w ? "min(100%, 34vh)" : undefined }}
+        >
+          <canvas ref={canvasRef} width={w} height={h} className="block h-full w-full object-contain" aria-label="Xem trước màn hình LED" />
         </div>
-        <button type="button" onClick={present} className="hidden min-h-10 cursor-pointer items-center gap-2 rounded-full border border-zinc-300 px-4 text-sm font-medium hover:bg-zinc-50 sm:inline-flex">
-          <FullIcon /> Trình chiếu
-        </button>
-        <button type="button" onClick={save} disabled={saving || busy || (!!saved && !dirty)} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-black disabled:cursor-default disabled:opacity-60">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7" />
-          </svg>
-          {saving ? "Đang lưu…" : saved && !dirty ? "Đã lưu" : "Lưu màn hình"}
-        </button>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Thanh chọn mục: dọc trên máy tính, ngang trên điện thoại */}
-        <nav aria-label="Mục chỉnh sửa" className="order-2 flex shrink-0 border-zinc-200 bg-white lg:order-none lg:w-[84px] lg:flex-col lg:gap-1 lg:border-r lg:py-3">
-          {PANELS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPanel(p.id)}
-              aria-current={panel === p.id ? "page" : undefined}
-              className={`flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium transition lg:mx-2 lg:flex-none lg:rounded-xl lg:py-2.5 ${panel === p.id ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:text-zinc-900"}`}
-            >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
-                {p.icon}
-              </svg>
-              {p.label}
-            </button>
-          ))}
-        </nav>
-
-        {/* Bảng tuỳ chọn */}
-        <aside className="order-3 min-h-0 flex-1 overflow-y-auto border-zinc-200 bg-white lg:order-none lg:w-[360px] lg:flex-none lg:border-r">
-          <div className="px-5 pb-10 pt-5">
-            <h2 className="text-lg font-semibold">{current.title}</h2>
-            <p className="mt-1 text-sm text-zinc-500">{current.note}</p>
-            <div className="mt-5 space-y-6 border-t border-zinc-100 pt-5">
-              {panel === "templates" && <TemplatesPanel design={design} photos={photos} tick={fontTick} onPick={(id) => {
-                const pr = LED_PRESETS.find((p) => p.id === id)!;
-                setDesign((d) => ({ ...d, opts: { ...d.opts, ...pr.opts, preset: pr.id, custom: { ...d.opts.custom, on: false } } }));
-              }} />}
-              {panel === "content" && <ContentPanel data={data} opts={opts} setData={setData} patch={patch} />}
-              {panel === "background" && (
-                <BackgroundPanel opts={opts} patch={patch} pics={pics} setPics={setPics} addFiles={addFiles} usingSample={usingSample} />
-              )}
-              {panel === "effects" && <EffectsPanel opts={opts} patch={patch} />}
-              {panel === "screen" && (
-                <ScreenPanel
-                  design={design}
-                  patchDesign={patchDesign}
-                  w={w}
-                  h={h}
-                  loop={loop}
-                  sceneCount={sceneCount}
-                  saved={saved}
-                  dirty={dirty}
-                  onSave={save}
-                  saving={saving}
-                  onShare={() => setShareOpen(true)}
-                  onPng={exportImage}
-                  onVideo={exportVideo}
-                  busy={busy}
-                  format={format}
-                  progress={progress}
-                  onCancel={() => abortRef.current?.abort()}
-                />
-              )}
-            </div>
-          </div>
-        </aside>
-
-        {/* Xem trước */}
-        <main className="order-1 flex shrink-0 flex-col bg-[#e9e6e1] lg:order-none lg:min-w-0 lg:flex-1">
-          <div className="hidden items-center justify-between px-6 pt-4 text-xs text-zinc-500 lg:flex">
-            <span className="flex items-center gap-2">
-              <span className={`h-1.5 w-1.5 rounded-full ${playing ? "bg-emerald-500" : "bg-zinc-400"}`} /> Xem trước trực tiếp
-              <span className="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px]">{design.ratio === "custom" ? `${w}×${h}` : design.ratio}</span>
-            </span>
-            <span>
-              {LED_BACKDROPS[opts.backdrop ?? "plain"].name} / {opts.custom.on ? "Màu tự chọn" : LED_THEMES[opts.theme].name}
-            </span>
-          </div>
-          <div className="flex items-center justify-center p-3 lg:min-h-0 lg:flex-1 lg:p-8">
-            <div
-              ref={stageRef}
-              className="relative flex max-h-full w-full items-center justify-center bg-black shadow-[0_24px_60px_-20px_rgba(0,0,0,.45)] [&:fullscreen]:shadow-none"
-              style={{ aspectRatio: `${w} / ${h}`, maxWidth: h > w ? "min(100%, 34vh)" : undefined }}
-            >
-              <canvas ref={canvasRef} width={w} height={h} className="block h-full w-full object-contain" aria-label="Xem trước màn hình LED" />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 px-4 pb-3 lg:px-8 lg:pb-6">
-            <button type="button" onClick={() => setPlaying((p) => !p)} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-zinc-600" aria-pressed={!playing}>
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-zinc-900 text-white">
-                {playing ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
-                  </svg>
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M7 4v16l13-8z" />
-                  </svg>
-                )}
-              </span>
-              {playing ? "Đang phát hiệu ứng" : "Đã dừng"}
-              {sceneCount > 0 && <span className="hidden text-zinc-400 sm:inline">· {sceneCount} cảnh, mỗi cảnh {opts.sceneSec} giây</span>}
-            </button>
-            <button type="button" onClick={present} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-black">
-              <FullIcon /> Trình chiếu
-            </button>
-          </div>
-          {error && (
-            <p role="alert" className="mx-4 mb-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-700 lg:mx-8">
-              {error}
-            </p>
-          )}
-        </main>
-      </div>
-
-      {shareOpen && saved && <ShareDialog slug={saved.slug} id={saved.id} onClose={() => setShareOpen(false)} />}
-    </div>
+      }
+      controls={
+        <>
+          <PlayButton
+            playing={playing}
+            onClick={() => setPlaying((p) => !p)}
+            label={
+              <>
+                {playing ? "Đang phát hiệu ứng" : "Đã dừng"}
+                {sceneCount > 0 && <span className="hidden text-zinc-400 sm:inline">· {sceneCount} cảnh, mỗi cảnh {opts.sceneSec} giây</span>}
+              </>
+            }
+          />
+          <button type="button" onClick={present} className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white hover:bg-black">
+            <FullIcon /> Trình chiếu
+          </button>
+        </>
+      }
+    >
+      {panel === "templates" && (
+        <TemplatesPanel
+          design={design}
+          photos={photos}
+          tick={fontTick}
+          onPick={(id) => {
+            const pr = LED_PRESETS.find((p) => p.id === id)!;
+            setDesign((d) => ({ ...d, opts: { ...d.opts, ...pr.opts, preset: pr.id, custom: { ...d.opts.custom, on: false } } }));
+          }}
+        />
+      )}
+      {panel === "content" && <ContentPanel data={data} opts={opts} setData={setData} patch={patch} />}
+      {panel === "background" && <BackgroundPanel opts={opts} patch={patch} pics={pics} setPics={setPics} addFiles={addFiles} usingSample={usingSample} />}
+      {panel === "effects" && <EffectsPanel opts={opts} patch={patch} />}
+      {panel === "screen" && (
+        <ScreenPanel
+          design={design}
+          patchDesign={patchDesign}
+          w={w}
+          h={h}
+          loop={loop}
+          sceneCount={sceneCount}
+          saved={saved}
+          dirty={dirty}
+          onSave={save}
+          saving={saving}
+          onShare={() => setShareOpen(true)}
+          onPng={exportImage}
+          onVideo={exportVideo}
+          busy={busy}
+          format={format}
+          progress={progress}
+          onCancel={() => abortRef.current?.abort()}
+        />
+      )}
+    </EditorFrame>
   );
 }
 
@@ -748,24 +697,7 @@ function ScreenPanel(props: {
   const { design, patchDesign, saved } = props;
   return (
     <>
-      <Group title="Link trình chiếu">
-        {saved ? (
-          <>
-            <p className="text-sm text-zinc-600">Mở link trên máy tính nối với màn LED rồi bấm toàn màn hình. Sửa xong bấm Lưu, link tự cập nhật, không cần gửi lại.</p>
-            {props.dirty && <p className="text-xs text-amber-700">Có thay đổi chưa lưu: link đang chiếu bản lưu trước.</p>}
-            <button type="button" onClick={props.onShare} className="btn btn-outline min-h-11 w-full">
-              Xem link & mã QR
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-zinc-600">Lưu màn hình để có link trình chiếu riêng kèm mã QR. Không cần tài khoản.</p>
-            <button type="button" onClick={props.onSave} disabled={props.saving} className="btn btn-primary min-h-11 w-full">
-              {props.saving ? "Đang lưu…" : "Lưu & lấy link"}
-            </button>
-          </>
-        )}
-      </Group>
+      <PresentLinkGroup saved={!!saved} dirty={props.dirty} saving={props.saving} onSave={props.onSave} onShare={props.onShare} what="màn hình" />
 
       <Group title="Khổ màn hình">
         <div className="grid grid-cols-1 gap-2">
@@ -808,160 +740,10 @@ function ScreenPanel(props: {
             Video {props.format ?? ""}
           </button>
         </div>
-        {props.progress !== null && (
-          <div className="space-y-2">
-            <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
-              <div className="h-full bg-zinc-900 transition-[width]" style={{ width: `${Math.round(props.progress * 100)}%` }} />
-            </div>
-            <p className="flex justify-between text-xs text-zinc-500">
-              Đang ghi video {Math.round(props.progress * 100)}%… giữ tab này mở.
-              <button type="button" onClick={props.onCancel} className="cursor-pointer underline">
-                Huỷ
-              </button>
-            </p>
-          </div>
-        )}
+        {props.progress !== null && <ProgressBar progress={props.progress} onCancel={props.onCancel} />}
         {!props.format && <p className="text-xs text-zinc-500">Trình duyệt này không ghi được video. Hãy dùng Chrome hoặc Edge trên máy tính, hoặc dùng link trình chiếu.</p>}
       </Group>
     </>
-  );
-}
-
-function ShareDialog({ slug, id, onClose }: { slug: string; id: string; onClose: () => void }) {
-  const origin = typeof location === "undefined" ? "" : location.origin;
-  const present = `${origin}/chieu/${slug}`;
-  const edit = `${origin}/man-hinh-led/thiet-ke/${id}`;
-  const [qr, setQr] = useState("");
-  const [copied, setCopied] = useState("");
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    QRCode.toDataURL(present, { width: 480, margin: 1, color: { dark: "#18181b", light: "#ffffff" } }).then(setQr).catch(() => setQr(""));
-  }, [present]);
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-  const copy = (text: string, which: string) => navigator.clipboard?.writeText(text).then(() => setCopied(which));
-  return (
-    <dialog ref={dialogRef} onClose={onClose} className="m-auto w-[min(92vw,460px)] rounded-2xl p-0 backdrop:bg-black/50">
-      <div className="p-6">
-        <h2 className="text-lg font-semibold">Màn hình đã lưu</h2>
-        <p className="mt-1 text-sm text-zinc-500">Mở link trình chiếu trên máy nối với màn LED, hoặc quét mã QR bằng điện thoại.</p>
-        <div className="mt-5 flex items-center gap-4">
-          {qr ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt="Mã QR link trình chiếu" className="h-32 w-32 shrink-0 rounded-lg border border-zinc-200" />
-          ) : (
-            <div className="h-32 w-32 shrink-0 rounded-lg bg-zinc-100" />
-          )}
-          <div className="min-w-0 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Link trình chiếu</p>
-            <p className="break-all text-sm font-medium">{present.replace(/^https?:\/\//, "")}</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => copy(present, "present")} className="btn btn-outline min-h-10 px-3 text-sm">
-                {copied === "present" ? "Đã chép" : "Chép link"}
-              </button>
-              <a href={present} target="_blank" rel="noreferrer" className="btn btn-primary min-h-10 px-3 text-sm">
-                Mở trình chiếu
-              </a>
-              {qr && (
-                <a href={qr} download={`qr-man-hinh-${slug}.png`} className="btn btn-outline min-h-10 px-3 text-sm">
-                  Tải QR
-                </a>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-          <p className="font-semibold">Giữ riêng link chỉnh sửa</p>
-          <p className="mt-1 text-amber-800">Ai có link này đều sửa được màn hình. Lưu lại để sửa tiếp trên máy khác.</p>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded bg-white/70 px-2 py-1 text-xs">{edit.replace(/^https?:\/\//, "")}</code>
-            <button type="button" onClick={() => copy(edit, "edit")} className="cursor-pointer whitespace-nowrap text-xs font-semibold underline">
-              {copied === "edit" ? "Đã chép" : "Chép"}
-            </button>
-          </div>
-        </div>
-        <button type="button" onClick={() => dialogRef.current?.close()} className="btn btn-outline mt-5 min-h-11 w-full">
-          Xong
-        </button>
-      </div>
-    </dialog>
-  );
-}
-
-/* ---------------- Thành phần nhỏ ---------------- */
-
-const chip = (active: boolean) =>
-  `min-h-9 cursor-pointer whitespace-nowrap rounded-full border px-3 text-[13px] transition ${active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"}`;
-
-function FullIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-    </svg>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-zinc-500">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Choice({ active, onClick, title, note }: { active: boolean; onClick: () => void; title: string; note: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`min-h-11 cursor-pointer rounded-xl border p-2.5 text-left text-sm transition ${active ? "border-zinc-900 bg-zinc-50 ring-1 ring-zinc-900" : "border-zinc-200 bg-white hover:border-zinc-400"}`}
-    >
-      <span className="block font-semibold">{title}</span>
-      <span className="block text-xs leading-tight text-zinc-500">{note}</span>
-    </button>
-  );
-}
-
-function Toggle({ on, label, onClick, disabled }: { on: boolean; label: string; onClick?: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={on}
-      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition ${on ? "bg-zinc-900 text-white" : "border border-zinc-300 bg-white text-zinc-600"} ${disabled ? "cursor-default opacity-80" : "cursor-pointer"}`}
-    >
-      {on && (
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-          <path d="m5 12 5 5 9-10" />
-        </svg>
-      )}
-      {label}
-    </button>
-  );
-}
-
-function Slider({ label, min, max, step, value, onChange, format }: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void; format?: (v: number) => string }) {
-  return (
-    <label className="block">
-      <span className="mb-1 flex justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="text-zinc-500">{format ? format(value) : value}</span>
-      </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(+e.target.value)} className="h-6 w-full cursor-pointer accent-zinc-900" />
-    </label>
   );
 }
 
