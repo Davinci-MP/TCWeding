@@ -8,12 +8,25 @@
  *
  * Dùng: npm run turso:push            (đọc TURSO_DATABASE_URL, TURSO_AUTH_TOKEN trong .env.turso)
  *       npm run turso:push -- --yes   (chấp nhận lệnh có thể mất dữ liệu: xoá bảng / cột)
+ *
+ * Khi build trên Vercel (`--build`, gọi từ `npm run build`):
+ * - chỉ chạy ở bản Production (VERCEL_ENV=production). Bản Preview của nhánh/PR dùng chung database
+ *   nên không được đổi cấu trúc trước khi gộp; build ở máy hay VPS cũng bỏ qua;
+ * - chỉ tự chạy lệnh thêm bảng/cột/chỉ mục. Gặp lệnh có thể mất dữ liệu thì dừng build (bản đang chạy
+ *   giữ nguyên), không bao giờ tự dùng --yes: sao lưu rồi chạy tay `npm run turso:push -- --yes`;
+ * - lỗi kết nối Turso cũng dừng build, để không đưa lên code cần bảng mà database chưa có.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createClient } from "@libsql/client";
+
+const build = process.argv.includes("--build");
+if (build && process.env.VERCEL_ENV !== "production") {
+  console.log(`turso:push bỏ qua (${process.env.VERCEL_ENV ? `bản ${process.env.VERCEL_ENV}` : "không phải build trên Vercel"}): chỉ đồng bộ database ở bản Production.`);
+  process.exit(0);
+}
 
 const url = process.env.TURSO_DATABASE_URL?.trim();
 if (!url) {
@@ -52,8 +65,12 @@ async function main() {
   }
   console.log("Các thay đổi sẽ chạy trên Turso:\n" + sql + "\n");
   const risky = /DROP TABLE|DROP COLUMN|DROP INDEX|"new_[A-Za-z]+"/i.test(sql);
-  if (risky && !process.argv.includes("--yes")) {
-    console.error("⚠ Có lệnh xoá hoặc dựng lại bảng (có thể mất dữ liệu). Sao lưu Turso trước, rồi chạy lại với: npm run turso:push -- --yes");
+  if (risky && (build || !process.argv.includes("--yes"))) {
+    console.error(
+      build
+        ? "⚠ Dừng deploy: schema có lệnh xoá hoặc dựng lại bảng (có thể mất dữ liệu), build không tự chạy. Sao lưu Turso, chạy tay `npm run turso:push -- --yes` trên máy rồi Redeploy."
+        : "⚠ Có lệnh xoá hoặc dựng lại bảng (có thể mất dữ liệu). Sao lưu Turso trước, rồi chạy lại với: npm run turso:push -- --yes",
+    );
     process.exit(2);
   }
 
