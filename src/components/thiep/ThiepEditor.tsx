@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { submitThiepAction } from "@/app/actions/thiep";
 import { TemplateThumb } from "@/components/TemplateThumb";
 import { chip, EditorFrame, Field, FullIcon, Group, type EditorPanel } from "@/components/tools/editorUi";
-import { DEMO_COUPLE } from "@/lib/invitation";
+import { BankSelect } from "@/components/editor/BankSelect";
+import { DEMO_COUPLE, EFFECT_LABELS, SECTION_LABELS, uid, youtubeId } from "@/lib/invitation";
+import { getTemplateDef } from "@/templates/registry";
 import { lunarText } from "@/lib/lunar";
-import { MAX_THIEP_PHOTOS, SLIDE_STYLES, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type ThiepDraft } from "@/lib/thiep";
+import { FOCUS_POS, HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, SLIDE_STYLES, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
 import { TRACKS } from "@/templates/music/tracks";
 import { FRAME_MSG } from "./DraftFrame";
 import { HeartIcon, type TplLite } from "./TemplateCard";
@@ -22,19 +24,26 @@ export type ThiepEditorProps = {
   studioName: string;
 };
 
-type Panel = "templates" | "couple" | "events" | "photos" | "extras" | "send";
+type Panel = "templates" | "couple" | "events" | "story" | "photos" | "guests" | "style" | "send";
 
 const PANELS: EditorPanel<Panel>[] = [
   { id: "templates", label: "Mẫu", title: "Chọn mẫu thiệp", note: "Đổi mẫu thoải mái, thông tin và ảnh đã điền vẫn giữ nguyên.", icon: <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" /> },
-  { id: "couple", label: "Hai bạn", title: "Cô dâu, chú rể & gia đình", note: "Tên hiện ở bìa thiệp; tên bố mẹ hiện ở phần lời mời.", icon: <path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3 2.7-5 6-5s6 2 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3.3 0 6 2 6 5" /> },
-  { id: "events", label: "Lịch cưới", title: "Lịch cưới", note: "Mỗi lễ một khung. Ngày âm lịch tự tính theo ngày dương.", icon: <path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /> },
-  { id: "photos", label: "Ảnh", title: "Ảnh cưới", note: "Ảnh đầu tiên làm ảnh bìa. Ảnh gửi thẳng cho studio, dùng chung cho thiệp và video.", icon: <path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01" /> },
-  { id: "extras", label: "Nhạc & mừng", title: "Nhạc nền & hộp mừng cưới", note: "Nhạc phát khi khách mở thiệp; tài khoản nhận mừng cưới của hai nhà.", icon: <path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /> },
+  { id: "couple", label: "Hai bạn", title: "Cô dâu, chú rể & gia đình", note: "Tên hiện ở bìa thiệp; giới thiệu và ảnh riêng hiện ở phần Cô dâu & Chú rể.", icon: <path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3 2.7-5 6-5s6 2 6 5M14.5 15.2c.5-.1 1-.2 1.5-.2 3.3 0 6 2 6 5" /> },
+  { id: "events", label: "Lịch cưới", title: "Lịch cưới & lịch trình", note: "Mỗi lễ một khung, ngày âm lịch tự tính. Lịch trình trong ngày là phần thêm, để trống thì ẩn.", icon: <path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /> },
+  { id: "story", label: "Lời mời", title: "Lời mời & chuyện tình", note: "Để trống ô nào thì thiệp dùng câu mặc định của mẫu (hoặc ẩn phần đó).", icon: <path d="M4 5h16v11H8l-4 4V5ZM8 9h8M8 12h5" /> },
+  { id: "photos", label: "Ảnh", title: "Ảnh cưới & video", note: "Ảnh đầu tiên làm ảnh bìa. Ảnh gửi thẳng cho studio, dùng chung cho thiệp và video.", icon: <path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01" /> },
+  { id: "guests", label: "Khách mời", title: "Dành cho khách mời", note: "Trang phục, hỏi đáp và tài khoản nhận mừng cưới. Phần nào để trống thì thiệp ẩn.", icon: <path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7ZM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7Z" /> },
+  { id: "style", label: "Phong cách", title: "Màu, hiệu ứng & nhạc", note: "Tuỳ chỉnh thêm cho mẫu đã chọn và bật/tắt từng phần của thiệp.", icon: <path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-7.8-9-7.8ZM7.5 11h.01M10 7.5h.01M15 7.5h.01" /> },
   { id: "send", label: "Gửi studio", title: "Gửi cho studio", note: "Không cần tài khoản, không cần trả tiền trước. Studio liên hệ lại qua số điện thoại bạn để.", icon: <path d="m22 2-7 20-4-9-9-4Z M22 2 11 13" /> },
 ];
 
 /** Bước trong thông báo lỗi của máy chủ (form cũ có 9 bước) → mục tương ứng của trình chỉnh sửa. */
-const STEP_PANEL: Record<string, Panel> = { "1": "templates", "2": "couple", "3": "couple", "4": "events", "8": "photos", "9": "send" };
+const STEP_PANEL: Record<string, Panel> = { "1": "templates", "2": "couple", "3": "couple", "4": "events", "5": "guests", "6": "style", "8": "photos", "9": "send" };
+
+const SLOT_SHORT: Record<PhotoSlot, string> = { cover: "Bìa", feature: "Giữa thiệp", thanks: "Cảm ơn" };
+/** Cuộn thiệp xem trước tới một vị trí (ảnh bìa, ảnh giữa thiệp, phần cảm ơn, album). */
+const PREVIEW_SCROLL = "tcw-preview-scroll";
+const previewScroll = (target: string) => window.dispatchEvent(new CustomEvent(PREVIEW_SCROLL, { detail: target }));
 
 const money = (n: number) => `${n.toLocaleString("vi-VN")}đ`;
 const SHOWN = 12;
@@ -143,7 +152,9 @@ export function ThiepEditor({ templates, library, price, studioName }: ThiepEdit
       {panel === "couple" && <CouplePanel d={d} setD={setD} />}
       {panel === "events" && <EventsPanel d={d} setD={setD} />}
       {panel === "photos" && <PhotosPanel d={d} set={set} />}
-      {panel === "extras" && <ExtrasPanel d={d} setD={setD} library={library} />}
+      {panel === "story" && <StoryPanel d={d} setD={setD} />}
+      {panel === "guests" && <GuestsPanel d={d} setD={setD} />}
+      {panel === "style" && <StylePanel d={d} setD={setD} library={library} />}
       {panel === "send" && <SendPanel d={d} set={set} price={price} studioName={studioName} missing={missing} setPanel={setPanel} onSubmit={submit} pending={pending} />}
     </EditorFrame>
   );
@@ -179,6 +190,11 @@ function PhonePreview({ draft }: { draft: ThiepDraft }) {
     const t = setTimeout(post, 250);
     return () => clearTimeout(t);
   }, [draft]);
+  useEffect(() => {
+    const go = (e: Event) => frame.current?.contentWindow?.postMessage({ type: `${FRAME_MSG}-scroll`, target: (e as CustomEvent<string>).detail }, location.origin);
+    window.addEventListener(PREVIEW_SCROLL, go);
+    return () => window.removeEventListener(PREVIEW_SCROLL, go);
+  }, []);
   useEffect(() => {
     const on = (e: MessageEvent) => {
       if (e.origin === location.origin && e.data?.type === `${FRAME_MSG}-ready`) frame.current?.contentWindow?.postMessage({ type: FRAME_MSG, draft: latest.current }, location.origin);
@@ -275,7 +291,7 @@ function TemplatesPanel({ templates, value, onPick }: { templates: TplLite[]; va
 type SetD = React.Dispatch<React.SetStateAction<ThiepDraft | null>>;
 
 function CouplePanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
-  const person = (who: "groom" | "bride", k: keyof ThiepDraft["groom"], v: string) => setD((x) => (x ? { ...x, [who]: { ...x[who], [k]: v } } : x));
+  const person = (who: "groom" | "bride", k: keyof DraftPerson, v: string) => setD((x) => (x ? { ...x, [who]: { ...x[who], [k]: v } } : x));
   return (
     <>
       <button
@@ -304,6 +320,14 @@ function CouplePanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
           </Field>
         </div>
       </Group>
+      {(["groom", "bride"] as const).map((who) => (
+        <Group key={`intro-${who}`} title={`Giới thiệu ${who === "groom" ? "chú rể" : "cô dâu"}`}>
+          <Field label="Vài dòng về bản thân">
+            <textarea className="input min-h-20" value={d[who].bio} onChange={(e) => person(who, "bio", e.target.value)} maxLength={400} placeholder={who === "groom" ? "Kỹ sư phần mềm, mê cà phê phin buổi sáng…" : "Cô giáo dạy văn, thích hoa cúc hoạ mi…"} />
+          </Field>
+          <PersonPhoto value={d[who].photo} photos={d.photos} label={who === "groom" ? "chú rể" : "cô dâu"} onChange={(photo) => person(who, "photo", photo)} />
+        </Group>
+      ))}
       {(["groom", "bride"] as const).map((who) => (
         <Group key={who} title={`Gia đình nhà ${who === "groom" ? "trai" : "gái"}`}>
           <div className="grid grid-cols-2 gap-3">
@@ -389,6 +413,31 @@ function EventsPanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
           + Thêm sự kiện
         </button>
       )}
+      <Group title="Lịch trình trong ngày (không bắt buộc)">
+        <ItemList
+          items={d.schedule}
+          max={MAX_DRAFT_ITEMS.schedule}
+          addLabel="+ Thêm mốc giờ"
+          onChange={(schedule) => setD((x) => (x ? { ...x, schedule } : x))}
+          make={() => ({ id: uid(), time: "", title: "", description: "" })}
+          title={(x, i) => x.title || `Mốc ${i + 1}`}
+          render={(x, upd) => (
+            <>
+              <div className="grid grid-cols-[6rem_1fr] gap-3">
+                <Field label="Giờ">
+                  <input className="input" value={x.time} onChange={(e) => upd({ time: e.target.value })} maxLength={20} placeholder="11:00" />
+                </Field>
+                <Field label="Việc">
+                  <input className="input" value={x.title} onChange={(e) => upd({ title: e.target.value })} maxLength={80} placeholder="Làm lễ" />
+                </Field>
+              </div>
+              <Field label="Mô tả">
+                <input className="input" value={x.description} onChange={(e) => upd({ description: e.target.value })} maxLength={200} />
+              </Field>
+            </>
+          )}
+        />
+      </Group>
     </>
   );
 }
@@ -427,7 +476,11 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
     setProgress(null);
   }
 
-  const toFront = (i: number) => set({ photos: [photos[i], ...photos.filter((_, j) => j !== i)] });
+  const slots = resolveSlots(d, photos);
+  const [picking, setPicking] = useState<PhotoSlot | null>(null);
+  const slotsOf = (u: string) => PHOTO_SLOTS.filter((x) => slots[x.id] === u).map((x) => SLOT_SHORT[x.id]);
+  const inAlbum = (u: string) => !d.albumOff.includes(u);
+  const toggleAlbum = (u: string) => set({ albumOff: inAlbum(u) ? [...d.albumOff, u] : d.albumOff.filter((x) => x !== u) });
   const moveLeft = (i: number) => {
     const next = [...photos];
     [next[i - 1], next[i]] = [next[i], next[i - 1]];
@@ -461,45 +514,282 @@ function PhotosPanel({ d, set }: { d: ThiepDraft; set: (p: Partial<ThiepDraft>) 
         </ul>
       )}
       {photos.length > 0 ? (
-        <ul className="grid grid-cols-3 gap-2">
-          {photos.map((u, i) => (
-            <li key={u} className="group relative aspect-square overflow-hidden rounded-lg bg-zinc-100">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={u} alt={`Ảnh ${i + 1}`} className="h-full w-full object-cover" />
-              {i === 0 ? (
-                <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 text-[10px] font-semibold text-white">Ảnh bìa</span>
-              ) : (
-                <button type="button" onClick={() => toFront(i)} className="absolute left-1 top-1 cursor-pointer rounded bg-white/90 px-1.5 text-[10px] font-semibold shadow">
-                  Làm bìa
-                </button>
-              )}
-              <button type="button" onClick={() => set({ photos: photos.filter((x) => x !== u) })} aria-label={`Bỏ ảnh ${i + 1}`} className="absolute right-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/90 text-xs shadow">
-                ✕
-              </button>
-              {i > 0 && (
-                <button type="button" onClick={() => moveLeft(i)} aria-label={`Đưa ảnh ${i + 1} lên trước`} className="absolute bottom-1 left-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/90 text-xs shadow">
-                  ◀
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid grid-cols-3 gap-2">
+            {photos.map((u, i) => {
+              const tags = slotsOf(u);
+              return (
+                <li key={u} className="relative aspect-square overflow-hidden rounded-lg bg-zinc-100">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={u} alt={`Ảnh ${i + 1}`} className={`h-full w-full object-cover transition ${inAlbum(u) ? "" : "opacity-40 grayscale"}`} />
+                  {tags.length > 0 && <span className="absolute left-1 top-1 max-w-[calc(100%-2rem)] truncate rounded bg-black/70 px-1.5 text-[10px] font-semibold text-white">{tags.join(" · ")}</span>}
+                  <button type="button" onClick={() => set({ photos: photos.filter((x) => x !== u) })} aria-label={`Bỏ ảnh ${i + 1}`} className="absolute right-1 top-1 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/90 text-xs shadow">
+                    ✕
+                  </button>
+                  <div className="absolute inset-x-1 bottom-1 flex items-center justify-between gap-1">
+                    {i > 0 ? (
+                      <button type="button" onClick={() => moveLeft(i)} aria-label={`Đưa ảnh ${i + 1} lên trước`} className="grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/90 text-xs shadow">
+                        ◀
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleAlbum(u)}
+                      aria-pressed={inAlbum(u)}
+                      className={`h-6 cursor-pointer rounded-full px-2 text-[10px] font-semibold shadow ${inAlbum(u) ? "bg-white/90 text-zinc-800" : "bg-zinc-900 text-white"}`}
+                    >
+                      {inAlbum(u) ? "Trong album" : "Ngoài album"}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-zinc-500">Thứ tự ảnh là thứ tự trong album. Bấm “Trong album” để bỏ một ảnh khỏi album mà vẫn dùng được ở vị trí khác.</p>
+        </>
       ) : (
         <p className="text-sm text-zinc-500">Chưa có ảnh, thiệp xem trước đang dùng ảnh minh hoạ.</p>
       )}
+
+      <Group title="Vị trí ảnh trên thiệp">
+        {!photos.length && <p className="-mt-1 text-xs text-zinc-500">Tải ảnh lên để tự chọn ảnh cho từng vị trí.</p>}
+        {PHOTO_SLOTS.map((slot) => {
+          const cur = slots[slot.id];
+          const chosen = d.slots[slot.id];
+          const mode = chosen === "none" ? "Không dùng" : chosen && photos.includes(chosen) ? "Bạn chọn" : "Tự động";
+          return (
+            <section key={slot.id} className="rounded-xl border border-zinc-200 p-3">
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => previewScroll(slot.id)} className="h-14 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg bg-zinc-100" aria-label={`Xem ${slot.name} trên thiệp`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {cur ? <img src={cur} alt="" className="h-full w-full object-cover" style={{ objectPosition: FOCUS_POS[d.slotFocus[slot.id]] }} /> : <span className="grid h-full place-items-center text-[10px] text-zinc-400">{photos.length ? "Không dùng" : "Minh hoạ"}</span>}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{slot.name}</p>
+                  <p className="text-xs leading-tight text-zinc-500">{slot.note}</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-zinc-600">{mode}</p>
+                </div>
+                {photos.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPicking(picking === slot.id ? null : slot.id);
+                      previewScroll(slot.id);
+                    }}
+                    aria-expanded={picking === slot.id}
+                    className="btn btn-outline min-h-9 shrink-0 px-3 text-xs"
+                  >
+                    {picking === slot.id ? "Xong" : "Đổi ảnh"}
+                  </button>
+                )}
+              </div>
+              {picking === slot.id && (
+                <div className="mt-3 space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => set({ slots: { ...d.slots, [slot.id]: "" } })} className={chip(!chosen || (chosen !== "none" && !photos.includes(chosen)))}>
+                      Tự động
+                    </button>
+                    {slot.optional && (
+                      <button type="button" onClick={() => set({ slots: { ...d.slots, [slot.id]: "none" } })} className={chip(chosen === "none")}>
+                        Không dùng
+                      </button>
+                    )}
+                  </div>
+                  <ul className="grid grid-cols-4 gap-1.5">
+                    {photos.map((u, i) => (
+                      <li key={u}>
+                        <button
+                          type="button"
+                          onClick={() => set({ slots: { ...d.slots, [slot.id]: u } })}
+                          aria-pressed={cur === u && chosen === u}
+                          aria-label={`Dùng ảnh ${i + 1} cho ${slot.name}`}
+                          className={`block aspect-square w-full cursor-pointer overflow-hidden rounded-md ring-offset-1 ${chosen === u ? "ring-2 ring-zinc-900" : "hover:opacity-80"}`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={u} alt="" className="h-full w-full object-cover" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {cur && (
+                <div className="mt-3 flex items-center gap-2 text-xs">
+                  <span className="text-zinc-500">Giữ phần</span>
+                  {(["top", "center", "bottom"] as const).map((f) => (
+                    <button key={f} type="button" onClick={() => set({ slotFocus: { ...d.slotFocus, [slot.id]: f } })} className={chip(d.slotFocus[slot.id] === f)}>
+                      {f === "top" ? "Trên" : f === "center" ? "Giữa" : "Dưới"}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </Group>
       <Field label="Hoặc dán link ảnh (Google Drive, Google Photos, Zalo…)">
         <textarea className="input min-h-16" value={d.photoLinks} onChange={(e) => set({ photoLinks: e.target.value })} maxLength={1000} />
       </Field>
       <p className="-mt-3 text-xs text-zinc-500">Link Google Drive nhớ để chế độ “Bất kỳ ai có đường liên kết đều xem được”.</p>
+      <Group title="Video (không bắt buộc)">
+        <Field label="Link YouTube video cưới / pre-wedding">
+          <input type="url" className="input" value={d.videoUrl} onChange={(e) => set({ videoUrl: e.target.value })} maxLength={300} placeholder="https://youtu.be/…" />
+        </Field>
+        {d.videoUrl && !youtubeId(d.videoUrl) && <p className="text-xs text-red-700">Link chưa đúng dạng YouTube (youtu.be/… hoặc youtube.com/watch?v=…).</p>}
+      </Group>
     </>
   );
 }
 
-function ExtrasPanel({ d, setD, library }: { d: ThiepDraft; setD: SetD; library: { id: string; name: string }[] }) {
+function StoryPanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
+  const set = (patch: Partial<ThiepDraft>) => setD((x) => (x ? { ...x, ...patch } : x));
+  return (
+    <>
+      <Group title="Lời mời">
+        <Field label="Tiêu đề nhỏ trên bìa">
+          <input className="input" value={d.headline} onChange={(e) => set({ headline: e.target.value })} maxLength={60} placeholder="Save the Date" />
+        </Field>
+        <Field label="Lời mời">
+          <textarea className="input min-h-24" value={d.invitationText} onChange={(e) => set({ invitationText: e.target.value })} maxLength={600} placeholder="Trân trọng kính mời bạn đến dự bữa tiệc chung vui cùng gia đình chúng tôi…" />
+        </Field>
+      </Group>
+      <Group title="Câu trích dẫn (không bắt buộc)">
+        <Field label="Câu nói">
+          <textarea className="input min-h-16" value={d.quote.text} onChange={(e) => set({ quote: { ...d.quote, text: e.target.value } })} maxLength={300} placeholder="Yêu nhau không phải là nhìn nhau, mà là cùng nhau nhìn về một hướng." />
+        </Field>
+        <Field label="Tác giả">
+          <input className="input" value={d.quote.author} onChange={(e) => set({ quote: { ...d.quote, author: e.target.value } })} maxLength={80} />
+        </Field>
+      </Group>
+      <Group title="Chuyện tình yêu (không bắt buộc)">
+        <ItemList
+          items={d.story}
+          max={MAX_DRAFT_ITEMS.story}
+          addLabel="+ Thêm một cột mốc"
+          onChange={(story) => set({ story })}
+          make={() => ({ id: uid(), date: "", title: "", content: "", photo: "" })}
+          title={(x, i) => x.title || `Cột mốc ${i + 1}`}
+          render={(x, upd) => (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Thời gian">
+                  <input className="input" value={x.date} onChange={(e) => upd({ date: e.target.value })} maxLength={40} placeholder="Tháng 9 · 2019" />
+                </Field>
+                <Field label="Tiêu đề">
+                  <input className="input" value={x.title} onChange={(e) => upd({ title: e.target.value })} maxLength={80} placeholder="Lần đầu gặp gỡ" />
+                </Field>
+              </div>
+              <Field label="Kể lại">
+                <textarea className="input min-h-20" value={x.content} onChange={(e) => upd({ content: e.target.value })} maxLength={600} />
+              </Field>
+              <PersonPhoto value={x.photo} photos={d.photos} label="cột mốc" onChange={(photo) => upd({ photo })} />
+            </>
+          )}
+        />
+      </Group>
+      <Group title="Lời cảm ơn cuối thiệp">
+        <textarea className="input min-h-20" value={d.closingText} onChange={(e) => set({ closingText: e.target.value })} maxLength={400} placeholder="Cảm ơn bạn rất nhiều vì đã gửi những lời chúc mừng tốt đẹp nhất…" aria-label="Lời cảm ơn cuối thiệp" />
+      </Group>
+    </>
+  );
+}
+
+function GuestsPanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
   const set = (patch: Partial<ThiepDraft>) => setD((x) => (x ? { ...x, ...patch } : x));
   const gift = (who: "groom" | "bride", patch: Partial<DraftGift>) => setD((x) => (x ? { ...x, gifts: { ...x.gifts, [who]: { ...x.gifts[who], ...patch } } } : x));
   return (
     <>
+      <Group title="Trang phục (không bắt buộc)">
+        <Field label="Gợi ý cho khách">
+          <textarea className="input min-h-16" value={d.dressNote} onChange={(e) => set({ dressNote: e.target.value })} maxLength={300} placeholder="Khách mời vui lòng chọn trang phục tông pastel nhẹ nhàng…" />
+        </Field>
+        <div className="flex flex-wrap items-center gap-2">
+          {d.dressColors.map((c, i) => (
+            <span key={i} className="relative">
+              <input type="color" value={c} onChange={(e) => set({ dressColors: d.dressColors.map((x, j) => (j === i ? e.target.value : x)) })} className="h-10 w-10 cursor-pointer rounded-full border border-zinc-200" aria-label={`Màu gợi ý ${i + 1}`} />
+              <button type="button" onClick={() => set({ dressColors: d.dressColors.filter((_, j) => j !== i) })} className="absolute -right-1 -top-1 grid h-5 w-5 cursor-pointer place-items-center rounded-full bg-zinc-900 text-[10px] text-white" aria-label={`Bỏ màu ${i + 1}`}>
+                ✕
+              </button>
+            </span>
+          ))}
+          {d.dressColors.length < MAX_DRAFT_ITEMS.colors && (
+            <button type="button" onClick={() => set({ dressColors: [...d.dressColors, "#e8ddd0"] })} className="min-h-10 cursor-pointer rounded-full border border-dashed border-zinc-300 px-3 text-sm hover:border-zinc-600">
+              + Thêm màu
+            </button>
+          )}
+        </div>
+      </Group>
+      <Group title="Hỏi đáp (không bắt buộc)">
+        <ItemList
+          items={d.faqs}
+          max={MAX_DRAFT_ITEMS.faqs}
+          addLabel="+ Thêm câu hỏi"
+          onChange={(faqs) => set({ faqs })}
+          make={() => ({ id: uid(), q: "", a: "" })}
+          title={(x, i) => x.q || `Câu hỏi ${i + 1}`}
+          render={(x, upd) => (
+            <>
+              <Field label="Câu hỏi">
+                <input className="input" value={x.q} onChange={(e) => upd({ q: e.target.value })} maxLength={160} placeholder="Có chỗ đỗ xe ô tô không?" />
+              </Field>
+              <Field label="Trả lời">
+                <textarea className="input min-h-16" value={x.a} onChange={(e) => upd({ a: e.target.value })} maxLength={500} />
+              </Field>
+            </>
+          )}
+        />
+      </Group>
+      {(["groom", "bride"] as const).map((who) => (
+        <Group key={who} title={`Mừng cưới nhà ${who === "groom" ? "trai" : "gái"} (không bắt buộc)`}>
+          <Field label="Chủ tài khoản">
+            <input className="input" value={d.gifts[who].name} onChange={(e) => gift(who, { name: e.target.value })} maxLength={80} />
+          </Field>
+          <BankSelect value={{ bankCode: d.gifts[who].bankCode, bankName: d.gifts[who].bank }} onChange={(v) => gift(who, { bankCode: v.bankCode, bank: v.bankName })} />
+          <Field label="Số tài khoản">
+            <input className="input" value={d.gifts[who].number} onChange={(e) => gift(who, { number: e.target.value.replace(/[^\dA-Za-z]/g, "") })} maxLength={30} inputMode="numeric" />
+          </Field>
+          <p className="text-xs text-zinc-500">Chọn ngân hàng trong danh sách là thiệp tự tạo mã QR chuyển khoản. Có ảnh QR riêng thì tải lên bên dưới.</p>
+          <QrUpload value={d.gifts[who].qr} onChange={(qr) => gift(who, { qr })} />
+        </Group>
+      ))}
+    </>
+  );
+}
+
+function StylePanel({ d, setD, library }: { d: ThiepDraft; setD: SetD; library: { id: string; name: string }[] }) {
+  const set = (patch: Partial<ThiepDraft>) => setD((x) => (x ? { ...x, ...patch } : x));
+  const tplColor = d.templateId ? getTemplateDef(d.templateId).colors.primary : "#7b2d26";
+  const hidden = new Set(d.hidden);
+  return (
+    <>
+      <Group title="Màu chủ đạo">
+        <div className="flex items-center gap-3">
+          <input type="color" value={d.primaryColor || (/^#[0-9a-f]{6}$/i.test(tplColor) ? tplColor : "#7b2d26")} onChange={(e) => set({ primaryColor: e.target.value })} className="h-11 w-14 cursor-pointer rounded-lg border border-zinc-200" aria-label="Màu chủ đạo" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-medium">{d.primaryColor ? "Màu tự chọn" : "Theo mẫu"}</p>
+            <p className="text-xs text-zinc-500">Màu nút, tiêu đề và điểm nhấn. Chữ trên nút tự đổi để luôn dễ đọc.</p>
+          </div>
+          {d.primaryColor && (
+            <button type="button" onClick={() => set({ primaryColor: "" })} className="cursor-pointer text-sm underline-offset-4 hover:underline">
+              Về màu mẫu
+            </button>
+          )}
+        </div>
+      </Group>
+      <Group title="Hiệu ứng rơi">
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => set({ effect: "" })} className={chip(!d.effect)}>
+            Theo mẫu
+          </button>
+          {(Object.keys(EFFECT_LABELS) as (keyof typeof EFFECT_LABELS)[]).map((k) => (
+            <button key={k} type="button" onClick={() => set({ effect: k })} className={chip(d.effect === k)}>
+              {EFFECT_LABELS[k]}
+            </button>
+          ))}
+        </div>
+      </Group>
       <Group title="Nhạc nền thiệp">
         <select value={d.music} onChange={(e) => set({ music: e.target.value })} className="input min-h-11" aria-label="Bài hát">
           <option value="">Để studio chọn giúp</option>
@@ -525,23 +815,143 @@ function ExtrasPanel({ d, setD, library }: { d: ThiepDraft; setD: SetD; library:
           <input type="url" className="input" value={d.musicYoutube} onChange={(e) => set({ musicYoutube: e.target.value })} maxLength={300} placeholder="https://youtube.com/…" />
         </Field>
       </Group>
-      {(["groom", "bride"] as const).map((who) => (
-        <Group key={who} title={`Mừng cưới nhà ${who === "groom" ? "trai" : "gái"} (không bắt buộc)`}>
-          <Field label="Chủ tài khoản">
-            <input className="input" value={d.gifts[who].name} onChange={(e) => gift(who, { name: e.target.value })} maxLength={80} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Ngân hàng">
-              <input className="input" value={d.gifts[who].bank} onChange={(e) => gift(who, { bank: e.target.value })} maxLength={80} placeholder="Vietcombank" />
-            </Field>
-            <Field label="Số tài khoản">
-              <input className="input" value={d.gifts[who].number} onChange={(e) => gift(who, { number: e.target.value.replace(/[^\dA-Za-z]/g, "") })} maxLength={30} inputMode="numeric" />
-            </Field>
-          </div>
-          <QrUpload value={d.gifts[who].qr} onChange={(qr) => gift(who, { qr })} />
-        </Group>
-      ))}
+      <Group title="Các phần trên thiệp">
+        <p className="-mt-1 text-xs text-zinc-500">Chuyện tình, lịch trình, trang phục, hỏi đáp, video và câu trích dẫn tự hiện khi bạn điền nội dung.</p>
+        <div className="flex flex-wrap gap-2">
+          {HIDEABLE_SECTIONS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={!hidden.has(k)}
+              onClick={() => setD((x) => (x ? { ...x, hidden: x.hidden.includes(k) ? x.hidden.filter((y) => y !== k) : [...x.hidden, k] } : x))}
+              className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition ${!hidden.has(k) ? "bg-zinc-900 text-white" : "border border-zinc-300 bg-white text-zinc-500 line-through"}`}
+            >
+              {SECTION_LABELS[k]}
+            </button>
+          ))}
+        </div>
+      </Group>
     </>
+  );
+}
+
+/** Danh sách mục lặp lại (chuyện tình, lịch trình, hỏi đáp): thêm, bỏ, đổi thứ tự. */
+function ItemList<T extends { id: string }>({
+  items,
+  max,
+  addLabel,
+  onChange,
+  make,
+  title,
+  render,
+}: {
+  items: T[];
+  max: number;
+  addLabel: string;
+  onChange: (items: T[]) => void;
+  make: () => T;
+  title: (x: T, i: number) => string;
+  render: (x: T, update: (patch: Partial<T>) => void) => React.ReactNode;
+}) {
+  const move = (i: number) => {
+    const next = [...items];
+    [next[i - 1], next[i]] = [next[i], next[i - 1]];
+    onChange(next);
+  };
+  return (
+    <div className="space-y-3">
+      {items.map((x, i) => (
+        <section key={x.id} className="space-y-3 rounded-xl border border-zinc-200 p-3.5">
+          <div className="flex items-center gap-1">
+            <h4 className="min-w-0 flex-1 truncate text-sm font-semibold">{title(x, i)}</h4>
+            <button type="button" disabled={i === 0} onClick={() => move(i)} className="h-8 w-8 cursor-pointer rounded-lg text-xs text-zinc-500 hover:bg-zinc-100 disabled:opacity-30" aria-label={`Đưa ${title(x, i)} lên trước`}>
+              ↑
+            </button>
+            <button type="button" onClick={() => onChange(items.filter((y) => y.id !== x.id))} className="h-8 cursor-pointer rounded-lg px-2 text-xs text-zinc-500 hover:bg-red-50 hover:text-red-700">
+              Bỏ
+            </button>
+          </div>
+          {render(x, (patch) => onChange(items.map((y) => (y.id === x.id ? { ...y, ...patch } : y))))}
+        </section>
+      ))}
+      {items.length < max && (
+        <button type="button" onClick={() => onChange([...items, make()])} className="min-h-11 w-full cursor-pointer rounded-xl border border-dashed border-zinc-300 text-sm font-medium hover:border-zinc-600">
+          {addLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Một ảnh riêng (ảnh chú rể, cô dâu, cột mốc chuyện tình). */
+function PersonPhoto({ value, label, onChange, photos = [] }: { value: string; label: string; onChange: (url: string) => void; photos?: string[] }) {
+  const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState(false);
+  const [err, setErr] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {value ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={value} alt={`Ảnh ${label}`} className="h-16 w-16 rounded-lg border object-cover" />
+      ) : (
+        <span className="grid h-16 w-16 place-items-center rounded-lg border border-dashed border-zinc-300 text-center text-[10px] leading-tight text-zinc-400">Ảnh minh hoạ</span>
+      )}
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="btn btn-outline min-h-10 px-3 text-sm">
+        {busy ? "Đang tải…" : value ? "Đổi ảnh" : `Tải ảnh ${label}`}
+      </button>
+      {value && (
+        <button type="button" onClick={() => onChange("")} className="min-h-10 cursor-pointer px-2 text-sm text-zinc-500 hover:text-red-700">
+          Xoá
+        </button>
+      )}
+      {photos.length > 0 && (
+        <button type="button" onClick={() => setPick((x) => !x)} aria-expanded={pick} className="min-h-10 cursor-pointer px-1 text-sm underline-offset-4 hover:underline">
+          {pick ? "Đóng" : "Chọn từ ảnh đã tải"}
+        </button>
+      )}
+      {pick && (
+        <ul className="grid w-full grid-cols-5 gap-1.5">
+          {photos.map((u, i) => (
+            <li key={u}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(u);
+                  setPick(false);
+                }}
+                aria-label={`Dùng ảnh ${i + 1} làm ảnh ${label}`}
+                className={`block aspect-square w-full cursor-pointer overflow-hidden rounded-md ${value === u ? "ring-2 ring-zinc-900 ring-offset-1" : "hover:opacity-80"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt="" className="h-full w-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {err && <p className="w-full text-xs text-red-700">{err}</p>}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          setBusy(true);
+          setErr("");
+          try {
+            onChange(await uploadThiepPhoto(f, 1600));
+          } catch (x) {
+            setErr((x as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </div>
   );
 }
 

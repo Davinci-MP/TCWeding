@@ -43,6 +43,8 @@ export async function submitThiepAction(json: string): Promise<ThiepSubmitResult
   // Chỉ giữ ảnh thật sự đã tải lên
   const photos = (await Promise.all(d.photos.map(async (u) => ((await fileExists(u)) ? u : "")))).filter(Boolean);
   for (const g of [d.gifts.groom, d.gifts.bride]) if (g.qr && !(await fileExists(g.qr))) g.qr = "";
+  for (const p of [d.groom, d.bride]) if (p.photo && !(await fileExists(p.photo))) p.photo = "";
+  for (const st of d.story) if (st.photo && !(await fileExists(st.photo))) st.photo = "";
   d.photos = photos;
 
   const library = await getMusicLibrary();

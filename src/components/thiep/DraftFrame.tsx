@@ -7,6 +7,19 @@ import { loadDraft } from "./draftStore";
 
 export const FRAME_MSG = "tcw-thiep-draft";
 
+/** Cuộn tới phần thiệp dùng một vị trí ảnh (để khách thấy ngay ảnh vừa chọn nằm ở đâu). */
+function scrollToPart(target: string) {
+  const el =
+    target === "cover"
+      ? document.getElementById("dau-thiep")
+      : target === "feature"
+        ? document.querySelector('section[aria-label="Forever starts here"]')
+        : target === "thanks"
+          ? document.querySelector(".tpl-root footer")
+          : document.getElementById(target);
+  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 /**
  * Thiệp xem trước bên trong khung điện thoại của trình chỉnh sửa (/thiep/khung-xem, mở trong iframe).
  * Đọc bản nháp trên máy khi mở, sau đó nhận bản mới từ trình chỉnh sửa qua postMessage (cùng origin)
@@ -17,7 +30,9 @@ export function DraftFrame() {
   useEffect(() => {
     setDraft(loadDraft());
     const on = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.data?.type !== FRAME_MSG) return;
+      if (e.origin !== location.origin) return;
+      if (e.data?.type === `${FRAME_MSG}-scroll`) return scrollToPart(String(e.data.target));
+      if (e.data?.type !== FRAME_MSG) return;
       setDraft(normalizeDraft(e.data.draft));
     };
     window.addEventListener("message", on);

@@ -74,14 +74,14 @@ export function EditorFrame<T extends string>(props: {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Thanh chọn mục: dọc trên máy tính, ngang trên điện thoại */}
-        <nav aria-label="Mục chỉnh sửa" className="order-2 flex shrink-0 border-zinc-200 bg-white lg:order-none lg:w-[84px] lg:flex-col lg:gap-1 lg:border-r lg:py-3">
+        <nav aria-label="Mục chỉnh sửa" className="order-2 flex shrink-0 overflow-x-auto border-zinc-200 bg-white lg:order-none lg:w-[84px] lg:flex-col lg:gap-1 lg:overflow-y-auto lg:border-r lg:py-3">
           {props.panels.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => props.setPanel(p.id)}
               aria-current={props.panel === p.id ? "page" : undefined}
-              className={`flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium transition lg:mx-2 lg:flex-none lg:rounded-xl lg:py-2.5 ${props.panel === p.id ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:text-zinc-900"}`}
+              className={`flex min-h-14 min-w-[64px] flex-1 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-center text-[11px] font-medium leading-tight transition lg:mx-2 lg:min-w-0 lg:flex-none lg:rounded-xl lg:py-2.5 ${props.panel === p.id ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:text-zinc-900"}`}
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
                 {p.icon}

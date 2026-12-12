@@ -1,7 +1,8 @@
 // Luồng khách chọn mẫu & điền thông tin làm thiệp ở /thiep (không cần tài khoản).
 // Dùng được cả client lẫn server.
 
-import { DEMO_COUPLE, DEMO_PHOTOS, defaultInvitationData, uid, unsplash, type InvitationData } from "@/lib/invitation";
+import { DEMO_COUPLE, DEMO_PHOTOS, EFFECT_LABELS, SECTION_LABELS, defaultInvitationData, demoInvitationData, uid, unsplash, youtubeId, type EffectKind, type InvitationData, type SectionKey } from "@/lib/invitation";
+import { findBank } from "@/lib/vnBanks";
 import { lunarText } from "@/lib/lunar";
 import { ALL_PALETTES } from "@/templates/palettes";
 import { nearestLook, type SlideLook } from "@/lib/slideLooks";
@@ -50,12 +51,57 @@ export const templateMeta = (t: Pick<TemplateDef, "category" | "name">) => `${t.
 /* ------------------------------ Bản nháp ------------------------------ */
 
 export type DraftEvent = { id: string; title: string; date: string; time: string; lunar: string; venue: string; address: string; mapUrl: string };
-export type DraftGift = { name: string; bank: string; number: string; qr: string };
+/** bankCode: mã VietQR chọn trong danh sách ngân hàng (có thì thiệp tự tạo mã QR chuyển khoản). */
+export type DraftGift = { name: string; bank: string; bankCode: string; number: string; qr: string };
+export type DraftPerson = { name: string; rank: string; father: string; mother: string; address: string; bio: string; photo: string };
+export type DraftStory = { id: string; date: string; title: string; content: string; photo: string };
+export type DraftSchedule = { id: string; time: string; title: string; description: string };
+export type DraftFaq = { id: string; q: string; a: string };
+
+/** Các phần khách được tự tắt (phần nội dung như chuyện tình, hỏi đáp… tự bật khi có nội dung). */
+export const HIDEABLE_SECTIONS: SectionKey[] = ["couple", "families", "calendar", "gallery", "rsvp", "wishes", "gift"];
+export const MAX_DRAFT_ITEMS = { story: 8, schedule: 10, faqs: 8, colors: 6 } as const;
+
+/** Ba vị trí ảnh lớn trên thiệp. Giá trị: "" = tự động, "none" = không dùng (chỉ ảnh giữa thiệp), còn lại là URL ảnh đã tải. */
+export type PhotoSlot = "cover" | "feature" | "thanks";
+export type SlotFocus = "top" | "center" | "bottom";
+export const PHOTO_SLOTS: { id: PhotoSlot; name: string; note: string; optional?: boolean }[] = [
+  { id: "cover", name: "Ảnh bìa", note: "Ảnh đầu tiên khách thấy khi mở thiệp" },
+  { id: "feature", name: "Ảnh lớn giữa thiệp", note: "Ảnh tràn màn hình, nằm trước album", optional: true },
+  { id: "thanks", name: "Ảnh lời cảm ơn", note: "Ảnh nền phần cảm ơn cuối thiệp" },
+];
+export const FOCUS_POS: Record<SlotFocus, string> = { top: "50% 22%", center: "50% 50%", bottom: "50% 78%" };
+
+/** Ảnh thật sự dùng cho từng vị trí: ảnh khách chọn (nếu còn trong danh sách), không thì tự chọn như trước. */
+export function resolveSlots(d: Pick<ThiepDraft, "slots">, photos: string[]): Record<PhotoSlot, string> {
+  const auto: Record<PhotoSlot, string> = { cover: photos[0] ?? "", feature: photos[1] ?? "", thanks: photos[photos.length - 1] ?? "" };
+  const pick = (k: PhotoSlot) => (d.slots[k] === "none" ? "" : d.slots[k] && photos.includes(d.slots[k]) ? d.slots[k] : auto[k]);
+  return { cover: pick("cover"), feature: pick("feature"), thanks: pick("thanks") };
+}
 
 export type ThiepDraft = {
   templateId: string;
-  groom: { name: string; rank: string; father: string; mother: string; address: string };
-  bride: { name: string; rank: string; father: string; mother: string; address: string };
+  groom: DraftPerson;
+  bride: DraftPerson;
+  /** Chữ trên thiệp; để trống = dùng câu mặc định. */
+  headline: string;
+  invitationText: string;
+  closingText: string;
+  quote: { text: string; author: string };
+  story: DraftStory[];
+  schedule: DraftSchedule[];
+  faqs: DraftFaq[];
+  dressNote: string;
+  dressColors: string[];
+  videoUrl: string;
+  /** "" = theo mẫu. */
+  effect: string;
+  primaryColor: string;
+  hidden: string[];
+  slots: Record<PhotoSlot, string>;
+  slotFocus: Record<PhotoSlot, SlotFocus>;
+  /** Ảnh đã tải nhưng không đưa vào album. */
+  albumOff: string[];
   events: DraftEvent[];
   gifts: { groom: DraftGift; bride: DraftGift };
   /** "" = để studio chọn; "track:<id>" nhạc dựng sẵn; "lib:<id>" thư viện nhạc; "other" bài khác */
@@ -71,14 +117,31 @@ export type ThiepDraft = {
   note: string;
 };
 
-const emptyGift = (): DraftGift => ({ name: "", bank: "", number: "", qr: "" });
+const emptyGift = (): DraftGift => ({ name: "", bank: "", bankCode: "", number: "", qr: "" });
+const emptyPerson = (): DraftPerson => ({ name: "", rank: "", father: "", mother: "", address: "", bio: "", photo: "" });
 export const emptyEvent = (title = ""): DraftEvent => ({ id: uid(), title, date: "", time: "", lunar: "", venue: "", address: "", mapUrl: "" });
 
 export function emptyDraft(templateId = ""): ThiepDraft {
   return {
     templateId,
-    groom: { name: "", rank: "", father: "", mother: "", address: "" },
-    bride: { name: "", rank: "", father: "", mother: "", address: "" },
+    groom: emptyPerson(),
+    bride: emptyPerson(),
+    headline: "",
+    invitationText: "",
+    closingText: "",
+    quote: { text: "", author: "" },
+    story: [],
+    schedule: [],
+    faqs: [],
+    dressNote: "",
+    dressColors: [],
+    videoUrl: "",
+    effect: "",
+    primaryColor: "",
+    hidden: [],
+    slots: { cover: "", feature: "", thanks: "" },
+    slotFocus: { cover: "center", feature: "center", thanks: "center" },
+    albumOff: [],
     events: [emptyEvent("Lễ Vu Quy"), emptyEvent("Lễ Thành Hôn"), emptyEvent("Tiệc Cưới")],
     gifts: { groom: emptyGift(), bride: emptyGift() },
     music: "",
@@ -97,10 +160,20 @@ export function emptyDraft(templateId = ""): ThiepDraft {
 export function sampleDraft(templateId: string): ThiepDraft {
   const d = emptyDraft(templateId);
   const ev = (title: string, date: string, time: string, venue: string, address: string): DraftEvent => ({ ...emptyEvent(title), date, time, lunar: lunarText(date), venue, address });
+  const demo = demoInvitationData();
   return {
     ...d,
-    groom: { name: DEMO_COUPLE.groom, rank: "Trưởng nam", father: "Ông Trần Văn Hùng", mother: "Bà Nguyễn Thị Lan", address: "Phường Hưng Bình, TP Vinh, Nghệ An" },
-    bride: { name: DEMO_COUPLE.bride, rank: "Út nữ", father: "Ông Lê Quang Minh", mother: "Bà Phạm Thị Hoa", address: "Thị trấn Nghi Xuân, Hà Tĩnh" },
+    groom: { ...emptyPerson(), name: DEMO_COUPLE.groom, rank: "Trưởng nam", father: "Ông Trần Văn Hùng", mother: "Bà Nguyễn Thị Lan", address: "Phường Hưng Bình, TP Vinh, Nghệ An", bio: demo.groom.bio },
+    bride: { ...emptyPerson(), name: DEMO_COUPLE.bride, rank: "Út nữ", father: "Ông Lê Quang Minh", mother: "Bà Phạm Thị Hoa", address: "Thị trấn Nghi Xuân, Hà Tĩnh", bio: demo.bride.bio },
+    invitationText: demo.invitationText,
+    closingText: demo.closingText,
+    quote: { ...demo.quote },
+    // Ảnh của chuyện tình để trống: khi xem trước dùng ảnh minh hoạ
+    story: demo.story.map((x) => ({ id: uid(), date: x.date, title: x.title, content: x.content, photo: "" })),
+    schedule: demo.schedule.map((x) => ({ ...x, id: uid() })),
+    faqs: demo.faqs.map((x) => ({ ...x, id: uid() })),
+    dressNote: demo.dressCode.note,
+    dressColors: [...demo.dressCode.colors],
     events: [
       ev("Lễ Vu Quy", "2027-01-09", "08:30", "Tư gia nhà gái", "Thị trấn Nghi Xuân, Hà Tĩnh"),
       ev("Lễ Thành Hôn", "2027-01-10", "09:00", "Tư gia nhà trai", "Phường Hưng Bình, TP Vinh, Nghệ An"),
@@ -115,14 +188,28 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
   if (!raw || typeof raw !== "object") return base;
   const r = raw as Partial<ThiepDraft>;
   const str = (v: unknown, max = 300) => (typeof v === "string" ? v.slice(0, max) : "");
-  const person = (p: unknown) => {
+  const person = (p: unknown): DraftPerson => {
     const x = (p ?? {}) as Record<string, unknown>;
-    return { name: str(x.name, 60), rank: str(x.rank, 40), father: str(x.father, 80), mother: str(x.mother, 80), address: str(x.address, 200) };
+    return { name: str(x.name, 60), rank: str(x.rank, 40), father: str(x.father, 80), mother: str(x.mother, 80), address: str(x.address, 200), bio: str(x.bio, 400), photo: safeFile(str(x.photo)) };
   };
   const gift = (g: unknown): DraftGift => {
     const x = (g ?? {}) as Record<string, unknown>;
-    return { name: str(x.name, 80), bank: str(x.bank, 80), number: str(x.number, 30), qr: safeFile(str(x.qr)) };
+    const code = str(x.bankCode, 20);
+    return { name: str(x.name, 80), bank: str(x.bank, 80), bankCode: findBank(code) ? code : "", number: str(x.number, 30), qr: safeFile(str(x.qr)) };
   };
+  const list = <T,>(v: unknown, max: number, map: (x: Record<string, unknown>) => T) => (Array.isArray(v) ? v.slice(0, max).map((e) => map((e ?? {}) as Record<string, unknown>)) : []);
+  const q = (r.quote ?? {}) as Record<string, unknown>;
+  const slotsOf = (v: unknown): Record<PhotoSlot, string> => {
+    const x = (v ?? {}) as Record<string, unknown>;
+    const one = (k: PhotoSlot) => (k === "feature" && x[k] === "none" ? "none" : safeFile(str(x[k])));
+    return { cover: one("cover"), feature: one("feature"), thanks: one("thanks") };
+  };
+  const focusOf = (v: unknown): Record<PhotoSlot, SlotFocus> => {
+    const x = (v ?? {}) as Record<string, unknown>;
+    const one = (k: PhotoSlot): SlotFocus => (x[k] === "top" || x[k] === "bottom" ? x[k] : "center");
+    return { cover: one("cover"), feature: one("feature"), thanks: one("thanks") };
+  };
+  const hex = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(str(v)) ? str(v).toLowerCase() : "");
   const events = Array.isArray(r.events)
     ? r.events.slice(0, 8).map((e) => {
         const x = (e ?? {}) as Record<string, unknown>;
@@ -142,6 +229,22 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
     templateId: str(r.templateId, 60),
     groom: person(r.groom),
     bride: person(r.bride),
+    headline: str(r.headline, 60),
+    invitationText: str(r.invitationText, 600),
+    closingText: str(r.closingText, 400),
+    quote: { text: str(q.text, 300), author: str(q.author, 80) },
+    story: list(r.story, MAX_DRAFT_ITEMS.story, (x) => ({ id: str(x.id, 40) || uid(), date: str(x.date, 40), title: str(x.title, 80), content: str(x.content, 600), photo: safeFile(str(x.photo)) })),
+    schedule: list(r.schedule, MAX_DRAFT_ITEMS.schedule, (x) => ({ id: str(x.id, 40) || uid(), time: str(x.time, 20), title: str(x.title, 80), description: str(x.description, 200) })),
+    faqs: list(r.faqs, MAX_DRAFT_ITEMS.faqs, (x) => ({ id: str(x.id, 40) || uid(), q: str(x.q, 160), a: str(x.a, 500) })),
+    dressNote: str(r.dressNote, 300),
+    dressColors: Array.isArray(r.dressColors) ? r.dressColors.map(hex).filter(Boolean).slice(0, MAX_DRAFT_ITEMS.colors) : [],
+    videoUrl: youtubeId(str(r.videoUrl, 300)) ? str(r.videoUrl, 300) : "",
+    effect: str(r.effect) in EFFECT_LABELS ? str(r.effect) : "",
+    primaryColor: hex(r.primaryColor),
+    slots: slotsOf(r.slots),
+    slotFocus: focusOf(r.slotFocus),
+    albumOff: Array.isArray(r.albumOff) ? r.albumOff.map((u) => safeFile(str(u))).filter(Boolean).slice(0, MAX_THIEP_PHOTOS) : [],
+    hidden: Array.isArray(r.hidden) ? r.hidden.map((x) => str(x, 20)).filter((x) => (HIDEABLE_SECTIONS as string[]).includes(x)) : [],
     events,
     gifts: { groom: gift(r.gifts?.groom), bride: gift(r.gifts?.bride) },
     music: str(r.music, 80),
@@ -172,8 +275,33 @@ export function mainDate(d: ThiepDraft) {
 export function draftToInvitationData(d: ThiepDraft, opts: { demoPhotos?: boolean } = {}): InvitationData {
   const data = defaultInvitationData();
   const photos = d.photos.length ? d.photos : opts.demoPhotos ? DEMO_GALLERY : [];
-  data.groom = { ...data.groom, name: d.groom.name || "Chú Rể", fullName: d.groom.name, father: d.groom.father, mother: d.groom.mother, address: d.groom.address, bio: d.groom.rank };
-  data.bride = { ...data.bride, name: d.bride.name || "Cô Dâu", fullName: d.bride.name, father: d.bride.father, mother: d.bride.mother, address: d.bride.address, bio: d.bride.rank };
+  const demo = opts.demoPhotos ? demoInvitationData() : null;
+  // Giới thiệu: phần khách tự viết; chưa viết thì giữ thứ bậc như trước
+  const person = (p: DraftPerson, fallbackName: string, demoPhoto: string) => ({
+    ...data.groom,
+    name: p.name || fallbackName,
+    fullName: p.name,
+    father: p.father,
+    mother: p.mother,
+    address: p.address,
+    bio: p.bio.trim() || p.rank,
+    photo: p.photo || demoPhoto,
+  });
+  data.groom = person(d.groom, "Chú Rể", demo?.groom.photo ?? "");
+  data.bride = person(d.bride, "Cô Dâu", demo?.bride.photo ?? "");
+  if (d.headline.trim()) data.headline = d.headline.trim();
+  if (d.invitationText.trim()) data.invitationText = d.invitationText.trim();
+  if (d.closingText.trim()) data.closingText = d.closingText.trim();
+  data.quote = { text: d.quote.text.trim(), author: d.quote.author.trim() };
+  data.story = d.story
+    .filter((x) => x.title || x.content)
+    .map((x, i) => ({ id: x.id, date: x.date, title: x.title, content: x.content, photo: x.photo || demo?.story[i % demo.story.length].photo || "" }));
+  data.schedule = d.schedule.filter((x) => x.time || x.title).map((x) => ({ ...x }));
+  data.faqs = d.faqs.filter((x) => x.q && x.a).map((x) => ({ ...x }));
+  data.dressCode = { note: d.dressNote.trim(), colors: [...d.dressColors] };
+  data.videoUrl = d.videoUrl;
+  if (d.effect) data.effect = d.effect as EffectKind;
+  if (d.primaryColor) data.primaryColor = d.primaryColor;
   const main = mainDate(d);
   data.weddingDate = main ? `${main.date}T${main.time}` : "";
   const events = d.events.filter((e) => e.title || e.date || e.venue);
@@ -187,10 +315,13 @@ export function draftToInvitationData(d: ThiepDraft, opts: { demoPhotos?: boolea
       address: e.address,
       mapUrl: e.mapUrl,
     }));
-  data.coverPhoto = photos[0] ?? "";
-  data.featurePhoto = photos[1] ?? "";
-  data.thankYouPhoto = photos[photos.length - 1] ?? "";
-  data.gallery = photos;
+  // Ảnh khách tự chọn cho từng vị trí (chỉ áp dụng cho ảnh thật đã tải lên)
+  const slot = d.photos.length ? resolveSlots(d, photos) : { cover: photos[0] ?? "", feature: photos[1] ?? "", thanks: photos[photos.length - 1] ?? "" };
+  data.coverPhoto = slot.cover;
+  data.featurePhoto = slot.feature;
+  data.thankYouPhoto = slot.thanks;
+  data.photoPos = { cover: FOCUS_POS[d.slotFocus.cover], feature: FOCUS_POS[d.slotFocus.feature], thanks: FOCUS_POS[d.slotFocus.thanks] };
+  data.gallery = photos.filter((u) => !d.albumOff.includes(u));
   data.gifts = (
     [
       ["Mừng cưới nhà trai", d.gifts.groom],
@@ -198,10 +329,23 @@ export function draftToInvitationData(d: ThiepDraft, opts: { demoPhotos?: boolea
     ] as const
   )
     .filter(([, g]) => g.number || g.qr)
-    .map(([label, g]) => ({ id: uid(), label, bankCode: "", bankName: g.bank, accountNumber: g.number, accountName: g.name, qrImage: g.qr }));
+    .map(([label, g], i) => {
+      const bank = findBank(g.bankCode);
+      return { id: uid(), label, side: i === 0 ? ("groom" as const) : ("bride" as const), bankCode: bank ? bank.code : "", bankBin: bank?.bin, bankName: bank ? bank.short || bank.name : g.bank, accountNumber: g.number, accountName: g.name, qrImage: g.qr };
+    });
   if (d.music.startsWith("track:")) data.music = d.music.slice(6);
-  if (!data.gifts.length) data.sections = { ...data.sections, gift: false };
-  data.sections = { ...data.sections, story: false, schedule: false, video: false, dresscode: false, faq: false, quote: false };
+  // Phần nội dung tự bật khi khách có điền; phần khách tắt thì tắt
+  data.sections = {
+    ...data.sections,
+    gift: data.gifts.length > 0,
+    story: data.story.length > 0,
+    schedule: data.schedule.length > 0,
+    video: !!youtubeId(data.videoUrl),
+    dresscode: !!(data.dressCode.note || data.dressCode.colors.length),
+    faq: data.faqs.length > 0,
+    quote: !!data.quote.text,
+  };
+  for (const k of d.hidden) if (k in SECTION_LABELS) data.sections[k as SectionKey] = false;
   return data;
 }
 
