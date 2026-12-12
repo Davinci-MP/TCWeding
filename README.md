@@ -94,7 +94,8 @@ npm run turso:seed   # tạo tài khoản admin
 ### Cập nhật về sau
 
 - Gộp code vào `main` là Vercel tự deploy.
-- Khi `prisma/schema.prisma` thay đổi (thêm bảng, cột): chạy `npm run turso:push` trên máy **trước** khi gộp vào `main`. Script tự so sánh và chỉ thêm phần còn thiếu; nếu có lệnh xoá dữ liệu, script dừng lại và yêu cầu chạy lại với `-- --yes` (hãy sao lưu trước).
+- Khi `prisma/schema.prisma` thay đổi (thêm bảng, cột): **không cần làm gì**. Mỗi lần Vercel build bản Production, `npm run build` chạy `turso:push --build` trước `next build`: tự so sánh và thêm phần còn thiếu trên Turso. Bản Preview (nhánh, PR) không đụng tới database.
+- Nếu schema có lệnh có thể mất dữ liệu (xoá bảng, xoá cột, dựng lại bảng), build Production **dừng lại** và bản đang chạy giữ nguyên. Khi đó sao lưu Turso, chạy tay `npm run turso:push -- --yes` trên máy (cần `.env.turso`), rồi vào Vercel bấm **Redeploy**.
 - Sao lưu: Turso có lịch sử khôi phục theo thời điểm (tuỳ gói); ảnh nằm trong Vercel Blob của project.
 
 ## 2b. Đưa lên VPS (cách khác)
