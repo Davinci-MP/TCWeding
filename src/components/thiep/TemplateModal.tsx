@@ -8,7 +8,7 @@ import { HeartIcon, type TplLite } from "./TemplateCard";
 import { toggleTemplateFavorite, useTemplateFavorites } from "./templateFavorites";
 
 /**
- * Hộp chi tiết một mẫu: xem trước trong khung điện thoại, chọn mẫu & điền thông tin (/thiep#chon-tc-02),
+ * Hộp chi tiết một mẫu: xem trước trong khung điện thoại, chọn mẫu & mở trình thiết kế (/thiep/thiet-ke?mau=tc-02),
  * xem thiệp chạy thật (/thiep#tc-02), thả tim, chuyển mẫu trước/sau.
  */
 export function TemplateModal({ list, index, onIndex, onClose }: { list: TplLite[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
@@ -58,7 +58,7 @@ export function TemplateModal({ list, index, onIndex, onClose }: { list: TplLite
               {t.description} Bản chạy thật có nhạc nền, đếm ngược, lịch cưới, chỉ đường, album, xác nhận tham dự và hộp mừng cưới.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href={`/thiep#chon-${templateHash(t.id)}`} className={`${pill} bg-[#d9a0a8] text-[#1d1a17] hover:bg-[#e8b6bd]`}>
+              <a href={`/thiep/thiet-ke?mau=${templateHash(t.id)}`} className={`${pill} bg-[#d9a0a8] text-[#1d1a17] hover:bg-[#e8b6bd]`}>
                 Chọn mẫu này & điền thông tin ↗
               </a>
             </div>

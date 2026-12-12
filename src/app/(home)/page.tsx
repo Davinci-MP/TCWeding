@@ -215,7 +215,7 @@ export default async function StudioHome() {
             Một bộ ảnh, những lời muốn nói. Từ lời chào, lời tri ân gia đình đến khoảnh khắc chung đôi — chiếu toàn màn hình trong tiệc cưới, xuất file MP4 Full HD.
           </p>
           <div className="mb-12 mt-8 flex flex-wrap gap-3">
-            <Link href="/thiep#chon" className="inline-flex min-h-12 items-center rounded-full bg-[#efe7dc] px-7 font-semibold text-[#1d1a17] transition hover:bg-white">
+            <Link href="/thiep/thiet-ke" className="inline-flex min-h-12 items-center rounded-full bg-[#efe7dc] px-7 font-semibold text-[#1d1a17] transition hover:bg-white">
               Đặt làm video slideshow
             </Link>
             <Link href="/slideshow" className="inline-flex min-h-12 items-center rounded-full border border-white/25 px-7 font-semibold text-white transition hover:border-white/60">
@@ -263,7 +263,7 @@ export default async function StudioHome() {
             </div>
             <p className="mt-10 text-sm text-zinc-500">
               Chỉ cần thiệp cưới online hoặc video slideshow?{" "}
-              <Link href="/thiep#chon" className="font-medium text-[#7b2d26] underline-offset-4 hover:underline">
+              <Link href="/thiep/thiet-ke" className="font-medium text-[#7b2d26] underline-offset-4 hover:underline">
                 Đặt làm thiệp & video
               </Link>
               , không cần tài khoản.

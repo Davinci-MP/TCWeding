@@ -9,7 +9,6 @@ import { Icon } from "@/templates/icons";
 import { HeartIcon, TemplateCard, type TplLite } from "./TemplateCard";
 import { TemplateModal } from "./TemplateModal";
 import { loadDraft } from "./draftStore";
-import { ThiepForm, type ThiepFormProps } from "./ThiepForm";
 import { toggleTemplateFavorite, useTemplateFavorites } from "./templateFavorites";
 
 type View = { kind: "gallery" } | { kind: "demo"; id: string } | { kind: "form"; id: string } | { kind: "preview" };
@@ -35,7 +34,7 @@ function useFullView(on: boolean) {
   }, [on]);
 }
 
-export function ThiepApp({ templates, ...formProps }: { templates: TplLite[] } & Omit<ThiepFormProps, "templates">) {
+export function ThiepApp({ templates }: { templates: TplLite[] }) {
   const [view, setView] = useState<View | null>(null);
   useEffect(() => {
     const on = () => {
@@ -51,8 +50,16 @@ export function ThiepApp({ templates, ...formProps }: { templates: TplLite[] } &
   if (!view) return <div className="min-h-[60svh] bg-[#f6f2ec]" />;
   if (view.kind === "demo") return <LiveDemo id={view.id} />;
   if (view.kind === "preview") return <DraftPreview />;
-  if (view.kind === "form") return <ThiepForm templates={templates} initialTemplate={view.id} {...formProps} />;
+  if (view.kind === "form") return <ToEditor id={view.id} />;
   return <Gallery templates={templates} />;
+}
+
+/** Link cũ /thiep#chon(-tc-02): chuyển sang trình thiết kế thiệp. */
+function ToEditor({ id }: { id: string }) {
+  useEffect(() => {
+    window.location.replace(id ? `/thiep/thiet-ke?mau=${templateHash(id)}` : "/thiep/thiet-ke");
+  }, [id]);
+  return <div className="min-h-[60svh] bg-[#f6f2ec]" />;
 }
 
 /* ------------------------------ Thư viện mẫu ------------------------------ */
@@ -91,7 +98,7 @@ function Gallery({ templates }: { templates: TplLite[] }) {
             {templates.length} mẫu chạy thật có nhạc nền, đếm ngược, chỉ đường, xác nhận tham dự và hộp mừng cưới. Chọn mẫu, điền thông tin, bấm xem là thấy ngay thiệp mang tên hai bạn. Không cần tạo tài khoản.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#chon" className="inline-flex min-h-12 items-center rounded-full bg-[#d9a0a8] px-6 font-semibold text-[#1d1a17] transition hover:bg-[#e8b6bd]">
+            <a href="/thiep/thiet-ke" className="inline-flex min-h-12 items-center rounded-full bg-[#d9a0a8] px-6 font-semibold text-[#1d1a17] transition hover:bg-[#e8b6bd]">
               Điền thông tin làm thiệp
             </a>
           </div>
@@ -201,7 +208,7 @@ function LiveDemo({ id }: { id: string }) {
         <button type="button" onClick={() => toggleTemplateFavorite(id)} aria-pressed={liked} aria-label={liked ? "Bỏ thích mẫu này" : "Thả tim mẫu này"} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${liked ? "bg-white text-[#c0392b]" : "hover:bg-white/10"}`}>
           <HeartIcon on={liked} />
         </button>
-        <a href={`#chon-${templateHash(id)}`} className="flex min-h-10 items-center whitespace-nowrap rounded-full bg-[#d9a0a8] px-4 font-semibold text-[#1d1a17]">
+        <a href={`/thiep/thiet-ke?mau=${templateHash(id)}`} className="flex min-h-10 items-center whitespace-nowrap rounded-full bg-[#d9a0a8] px-4 font-semibold text-[#1d1a17]">
           Chọn mẫu này
         </a>
       </FloatingBar>
@@ -218,8 +225,8 @@ function DraftPreview() {
     return (
       <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-[#f6f2ec] px-4 text-center">
         <p className="font-serif-display text-3xl">Bạn chưa chọn mẫu thiệp.</p>
-        <a href="#chon" className="btn btn-primary">
-          Điền thông tin làm thiệp
+        <a href="/thiep/thiet-ke" className="btn btn-primary">
+          Chọn mẫu & điền thông tin
         </a>
       </div>
     );
@@ -227,11 +234,11 @@ function DraftPreview() {
   return (
     <>
       <FloatingBar>
-        <a href={`#chon-${templateHash(draft.templateId)}`} className="flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full px-3 hover:bg-white/10">
+        <a href={`/thiep/thiet-ke?mau=${templateHash(draft.templateId)}`} className="flex min-h-10 items-center gap-1 whitespace-nowrap rounded-full px-3 hover:bg-white/10">
           <Icon name="left" size={16} /> Sửa thông tin
         </a>
         <span className="whitespace-nowrap px-2 text-white/70">Bản xem trước{draft.photos.length ? "" : " · ảnh minh hoạ"}</span>
-        <a href={`#chon-${templateHash(draft.templateId)}`} onClick={() => sessionStorage.setItem("tcw-thiep-jump", "gui")} className="flex min-h-10 items-center whitespace-nowrap rounded-full bg-[#d9a0a8] px-4 font-semibold text-[#1d1a17]">
+        <a href={`/thiep/thiet-ke?mau=${templateHash(draft.templateId)}&muc=gui`} className="flex min-h-10 items-center whitespace-nowrap rounded-full bg-[#d9a0a8] px-4 font-semibold text-[#1d1a17]">
           Gửi cho studio
         </a>
       </FloatingBar>
