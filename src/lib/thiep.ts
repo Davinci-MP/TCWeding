@@ -3,6 +3,7 @@
 
 import { DEMO_COUPLE, DEMO_PHOTOS, EFFECT_LABELS, SECTION_LABELS, defaultInvitationData, demoInvitationData, uid, unsplash, youtubeId, type EffectKind, type InvitationData, type SectionKey } from "@/lib/invitation";
 import { findBank } from "@/lib/vnBanks";
+import { cleanFrame, isDefaultFrame, type FrameMap } from "@/lib/imageFrame";
 import { lunarText } from "@/lib/lunar";
 import { ALL_PALETTES } from "@/templates/palettes";
 import { nearestLook, type SlideLook } from "@/lib/slideLooks";
@@ -64,13 +65,24 @@ export const MAX_DRAFT_ITEMS = { story: 8, schedule: 10, faqs: 8, colors: 6 } as
 
 /** Ba vị trí ảnh lớn trên thiệp. Giá trị: "" = tự động, "none" = không dùng (chỉ ảnh giữa thiệp), còn lại là URL ảnh đã tải. */
 export type PhotoSlot = "cover" | "feature" | "thanks";
-export type SlotFocus = "top" | "center" | "bottom";
+/** Điểm cần giữ khi cắt ảnh cho vừa khung, dạng CSS object-position "x% y%" (vd gương mặt hai bạn). */
+export type SlotFocus = string;
 export const PHOTO_SLOTS: { id: PhotoSlot; name: string; note: string; optional?: boolean }[] = [
   { id: "cover", name: "Ảnh bìa", note: "Ảnh đầu tiên khách thấy khi mở thiệp" },
   { id: "feature", name: "Ảnh lớn giữa thiệp", note: "Ảnh tràn màn hình, nằm trước album", optional: true },
   { id: "thanks", name: "Ảnh lời cảm ơn", note: "Ảnh nền phần cảm ơn cuối thiệp" },
 ];
-export const FOCUS_POS: Record<SlotFocus, string> = { top: "50% 22%", center: "50% 50%", bottom: "50% 78%" };
+export const FOCUS_CENTER = "50% 50%";
+/** Bản nháp cũ lưu "top" / "center" / "bottom": đổi sang điểm tương ứng. */
+const LEGACY_FOCUS: Record<string, string> = { top: "50% 22%", center: FOCUS_CENTER, bottom: "50% 78%" };
+export function cleanFocus(v: unknown): SlotFocus {
+  if (typeof v !== "string") return FOCUS_CENTER;
+  if (LEGACY_FOCUS[v]) return LEGACY_FOCUS[v];
+  const m = /^(\d{1,3}(?:\.\d+)?)% (\d{1,3}(?:\.\d+)?)%$/.exec(v);
+  if (!m) return FOCUS_CENTER;
+  const c = (n: string) => Math.round(Math.min(100, Math.max(0, Number(n))));
+  return `${c(m[1])}% ${c(m[2])}%`;
+}
 
 /** Ảnh thật sự dùng cho từng vị trí: ảnh khách chọn (nếu còn trong danh sách), không thì tự chọn như trước. */
 export function resolveSlots(d: Pick<ThiepDraft, "slots">, photos: string[]): Record<PhotoSlot, string> {
@@ -102,6 +114,8 @@ export type ThiepDraft = {
   slotFocus: Record<PhotoSlot, SlotFocus>;
   /** Ảnh đã tải nhưng không đưa vào album. */
   albumOff: string[];
+  /** Cách căn ảnh khách kéo chỉnh ngay trên thiệp xem trước (khoá vị trí như data.frames của thiệp). */
+  frames: FrameMap;
   events: DraftEvent[];
   gifts: { groom: DraftGift; bride: DraftGift };
   /** "" = để studio chọn; "track:<id>" nhạc dựng sẵn; "lib:<id>" thư viện nhạc; "other" bài khác */
@@ -140,8 +154,9 @@ export function emptyDraft(templateId = ""): ThiepDraft {
     primaryColor: "",
     hidden: [],
     slots: { cover: "", feature: "", thanks: "" },
-    slotFocus: { cover: "center", feature: "center", thanks: "center" },
+    slotFocus: { cover: FOCUS_CENTER, feature: FOCUS_CENTER, thanks: FOCUS_CENTER },
     albumOff: [],
+    frames: {},
     events: [emptyEvent("Lễ Vu Quy"), emptyEvent("Lễ Thành Hôn"), emptyEvent("Tiệc Cưới")],
     gifts: { groom: emptyGift(), bride: emptyGift() },
     music: "",
@@ -182,6 +197,22 @@ export function sampleDraft(templateId: string): ThiepDraft {
   };
 }
 
+/** Khoá vị trí ảnh khách được căn: ảnh lớn, ảnh riêng, chuyện tình, album (ảnh đã tải lên). */
+const FRAME_KEY = /^(cover|feature|thanks|groom\.photo|bride\.photo|story\.[\w-]{1,40})$/;
+const MAX_FRAMES = 60;
+function draftFrames(raw: unknown): FrameMap {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: FrameMap = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (Object.keys(out).length >= MAX_FRAMES) break;
+    const ok = FRAME_KEY.test(k) || (k.startsWith("gallery:") && !!safeFile(k.slice(8)));
+    const f = ok ? cleanFrame(v) : null;
+    // Thiệp xem trên điện thoại: chỉ giữ một cách căn chung (bỏ bản riêng cho điện thoại)
+    if (f && !isDefaultFrame(f)) out[k] = { x: f.x, y: f.y, z: f.z, fit: f.fit };
+  }
+  return out;
+}
+
 /** Đọc bản nháp lưu trên máy, trộn với mặc định để luôn đủ trường. */
 export function normalizeDraft(raw: unknown): ThiepDraft {
   const base = emptyDraft();
@@ -206,8 +237,7 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
   };
   const focusOf = (v: unknown): Record<PhotoSlot, SlotFocus> => {
     const x = (v ?? {}) as Record<string, unknown>;
-    const one = (k: PhotoSlot): SlotFocus => (x[k] === "top" || x[k] === "bottom" ? x[k] : "center");
-    return { cover: one("cover"), feature: one("feature"), thanks: one("thanks") };
+    return { cover: cleanFocus(x.cover), feature: cleanFocus(x.feature), thanks: cleanFocus(x.thanks) };
   };
   const hex = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(str(v)) ? str(v).toLowerCase() : "");
   const events = Array.isArray(r.events)
@@ -243,6 +273,7 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
     primaryColor: hex(r.primaryColor),
     slots: slotsOf(r.slots),
     slotFocus: focusOf(r.slotFocus),
+    frames: draftFrames(r.frames),
     albumOff: Array.isArray(r.albumOff) ? r.albumOff.map((u) => safeFile(str(u))).filter(Boolean).slice(0, MAX_THIEP_PHOTOS) : [],
     hidden: Array.isArray(r.hidden) ? r.hidden.map((x) => str(x, 20)).filter((x) => (HIDEABLE_SECTIONS as string[]).includes(x)) : [],
     events,
@@ -320,8 +351,9 @@ export function draftToInvitationData(d: ThiepDraft, opts: { demoPhotos?: boolea
   data.coverPhoto = slot.cover;
   data.featurePhoto = slot.feature;
   data.thankYouPhoto = slot.thanks;
-  data.photoPos = { cover: FOCUS_POS[d.slotFocus.cover], feature: FOCUS_POS[d.slotFocus.feature], thanks: FOCUS_POS[d.slotFocus.thanks] };
+  data.photoPos = { cover: cleanFocus(d.slotFocus.cover), feature: cleanFocus(d.slotFocus.feature), thanks: cleanFocus(d.slotFocus.thanks) };
   data.gallery = photos.filter((u) => !d.albumOff.includes(u));
+  data.frames = { ...d.frames };
   data.gifts = (
     [
       ["Mừng cưới nhà trai", d.gifts.groom],
