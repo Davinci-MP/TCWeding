@@ -62,6 +62,23 @@ export type DraftFaq = { id: string; q: string; a: string };
 export const HIDEABLE_SECTIONS: SectionKey[] = ["couple", "families", "calendar", "gallery", "rsvp", "wishes", "gift"];
 export const MAX_DRAFT_ITEMS = { story: 8, schedule: 10, faqs: 8, colors: 6 } as const;
 
+/** Ba vị trí ảnh lớn trên thiệp. Giá trị: "" = tự động, "none" = không dùng (chỉ ảnh giữa thiệp), còn lại là URL ảnh đã tải. */
+export type PhotoSlot = "cover" | "feature" | "thanks";
+export type SlotFocus = "top" | "center" | "bottom";
+export const PHOTO_SLOTS: { id: PhotoSlot; name: string; note: string; optional?: boolean }[] = [
+  { id: "cover", name: "Ảnh bìa", note: "Ảnh đầu tiên khách thấy khi mở thiệp" },
+  { id: "feature", name: "Ảnh lớn giữa thiệp", note: "Ảnh tràn màn hình, nằm trước album", optional: true },
+  { id: "thanks", name: "Ảnh lời cảm ơn", note: "Ảnh nền phần cảm ơn cuối thiệp" },
+];
+export const FOCUS_POS: Record<SlotFocus, string> = { top: "50% 22%", center: "50% 50%", bottom: "50% 78%" };
+
+/** Ảnh thật sự dùng cho từng vị trí: ảnh khách chọn (nếu còn trong danh sách), không thì tự chọn như trước. */
+export function resolveSlots(d: Pick<ThiepDraft, "slots">, photos: string[]): Record<PhotoSlot, string> {
+  const auto: Record<PhotoSlot, string> = { cover: photos[0] ?? "", feature: photos[1] ?? "", thanks: photos[photos.length - 1] ?? "" };
+  const pick = (k: PhotoSlot) => (d.slots[k] === "none" ? "" : d.slots[k] && photos.includes(d.slots[k]) ? d.slots[k] : auto[k]);
+  return { cover: pick("cover"), feature: pick("feature"), thanks: pick("thanks") };
+}
+
 export type ThiepDraft = {
   templateId: string;
   groom: DraftPerson;
@@ -81,6 +98,10 @@ export type ThiepDraft = {
   effect: string;
   primaryColor: string;
   hidden: string[];
+  slots: Record<PhotoSlot, string>;
+  slotFocus: Record<PhotoSlot, SlotFocus>;
+  /** Ảnh đã tải nhưng không đưa vào album. */
+  albumOff: string[];
   events: DraftEvent[];
   gifts: { groom: DraftGift; bride: DraftGift };
   /** "" = để studio chọn; "track:<id>" nhạc dựng sẵn; "lib:<id>" thư viện nhạc; "other" bài khác */
@@ -118,6 +139,9 @@ export function emptyDraft(templateId = ""): ThiepDraft {
     effect: "",
     primaryColor: "",
     hidden: [],
+    slots: { cover: "", feature: "", thanks: "" },
+    slotFocus: { cover: "center", feature: "center", thanks: "center" },
+    albumOff: [],
     events: [emptyEvent("Lễ Vu Quy"), emptyEvent("Lễ Thành Hôn"), emptyEvent("Tiệc Cưới")],
     gifts: { groom: emptyGift(), bride: emptyGift() },
     music: "",
@@ -175,6 +199,16 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
   };
   const list = <T,>(v: unknown, max: number, map: (x: Record<string, unknown>) => T) => (Array.isArray(v) ? v.slice(0, max).map((e) => map((e ?? {}) as Record<string, unknown>)) : []);
   const q = (r.quote ?? {}) as Record<string, unknown>;
+  const slotsOf = (v: unknown): Record<PhotoSlot, string> => {
+    const x = (v ?? {}) as Record<string, unknown>;
+    const one = (k: PhotoSlot) => (k === "feature" && x[k] === "none" ? "none" : safeFile(str(x[k])));
+    return { cover: one("cover"), feature: one("feature"), thanks: one("thanks") };
+  };
+  const focusOf = (v: unknown): Record<PhotoSlot, SlotFocus> => {
+    const x = (v ?? {}) as Record<string, unknown>;
+    const one = (k: PhotoSlot): SlotFocus => (x[k] === "top" || x[k] === "bottom" ? x[k] : "center");
+    return { cover: one("cover"), feature: one("feature"), thanks: one("thanks") };
+  };
   const hex = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(str(v)) ? str(v).toLowerCase() : "");
   const events = Array.isArray(r.events)
     ? r.events.slice(0, 8).map((e) => {
@@ -207,6 +241,9 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
     videoUrl: youtubeId(str(r.videoUrl, 300)) ? str(r.videoUrl, 300) : "",
     effect: str(r.effect) in EFFECT_LABELS ? str(r.effect) : "",
     primaryColor: hex(r.primaryColor),
+    slots: slotsOf(r.slots),
+    slotFocus: focusOf(r.slotFocus),
+    albumOff: Array.isArray(r.albumOff) ? r.albumOff.map((u) => safeFile(str(u))).filter(Boolean).slice(0, MAX_THIEP_PHOTOS) : [],
     hidden: Array.isArray(r.hidden) ? r.hidden.map((x) => str(x, 20)).filter((x) => (HIDEABLE_SECTIONS as string[]).includes(x)) : [],
     events,
     gifts: { groom: gift(r.gifts?.groom), bride: gift(r.gifts?.bride) },
@@ -278,10 +315,13 @@ export function draftToInvitationData(d: ThiepDraft, opts: { demoPhotos?: boolea
       address: e.address,
       mapUrl: e.mapUrl,
     }));
-  data.coverPhoto = photos[0] ?? "";
-  data.featurePhoto = photos[1] ?? "";
-  data.thankYouPhoto = photos[photos.length - 1] ?? "";
-  data.gallery = photos;
+  // Ảnh khách tự chọn cho từng vị trí (chỉ áp dụng cho ảnh thật đã tải lên)
+  const slot = d.photos.length ? resolveSlots(d, photos) : { cover: photos[0] ?? "", feature: photos[1] ?? "", thanks: photos[photos.length - 1] ?? "" };
+  data.coverPhoto = slot.cover;
+  data.featurePhoto = slot.feature;
+  data.thankYouPhoto = slot.thanks;
+  data.photoPos = { cover: FOCUS_POS[d.slotFocus.cover], feature: FOCUS_POS[d.slotFocus.feature], thanks: FOCUS_POS[d.slotFocus.thanks] };
+  data.gallery = photos.filter((u) => !d.albumOff.includes(u));
   data.gifts = (
     [
       ["Mừng cưới nhà trai", d.gifts.groom],
