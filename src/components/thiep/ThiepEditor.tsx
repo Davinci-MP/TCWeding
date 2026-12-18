@@ -10,7 +10,7 @@ import { setFrame, type ImgFrame } from "@/lib/imageFrame";
 import { DEMO_COUPLE, EFFECT_LABELS, SECTION_LABELS, uid, youtubeId } from "@/lib/invitation";
 import { getTemplateDef } from "@/templates/registry";
 import { lunarText } from "@/lib/lunar";
-import { HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, SLIDE_STYLES, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
+import { baseOfVariant, HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, SLIDE_STYLES, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
 import { TRACKS } from "@/templates/music/tracks";
 import { FRAME_MSG } from "./DraftFrame";
 import { HeartIcon, type TplLite } from "./TemplateCard";
@@ -86,7 +86,12 @@ export function ThiepEditor({ templates, library, price, studioName }: ThiepEdit
     const draft = loadDraft();
     const q = new URLSearchParams(location.search);
     const id = templateIdFrom(q.get("mau") ?? "");
-    if (id) draft.templateId = id;
+    if (id) {
+      // Link cũ tới biến thể màu (đã bỏ khỏi thư viện): mở thiết kế gốc với màu của biến thể
+      const v = baseOfVariant(id);
+      draft.templateId = v.id;
+      if (v.primary && !draft.primaryColor && /^#[0-9a-f]{6}$/i.test(v.primary)) draft.primaryColor = v.primary.toLowerCase();
+    }
     setD(draft);
     if (q.get("muc") === "gui" || sessionStorage.getItem("tcw-thiep-jump") === "gui") {
       sessionStorage.removeItem("tcw-thiep-jump");

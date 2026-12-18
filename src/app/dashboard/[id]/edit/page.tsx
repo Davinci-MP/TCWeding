@@ -3,7 +3,7 @@ import { Editor } from "@/components/editor/Editor";
 import { getOwnedInvitation, requireUser } from "@/lib/auth";
 import { parseInvitationData } from "@/lib/invitation";
 import { getMusicLibrary } from "@/lib/settings";
-import { listTemplates } from "@/lib/templates";
+import { getTemplateWithConfig, listTemplates } from "@/lib/templates";
 
 export const metadata = { title: "Chỉnh sửa thiệp" };
 
@@ -11,7 +11,9 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   const user = await requireUser();
   const inv = await getOwnedInvitation((await params).id, user);
   if (!inv) notFound();
-  const [templates, musicLibrary] = await Promise.all([listTemplates(), getMusicLibrary()]);
+  const [list, musicLibrary, current] = await Promise.all([listTemplates(), getMusicLibrary(), getTemplateWithConfig(inv.templateId)]);
+  // Thiệp cũ dùng biến thể màu (đã ẩn khỏi danh sách): vẫn giữ mẫu đang dùng để trình sửa hiện đúng
+  const templates = current && !list.some((t) => t.id === current.id) ? [current, ...list] : list;
   return (
     <Editor
       id={inv.id}
