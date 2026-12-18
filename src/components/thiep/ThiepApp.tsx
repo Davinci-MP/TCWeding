@@ -69,7 +69,11 @@ function Gallery({ templates }: { templates: TplLite[] }) {
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   const categories = useMemo(() => [...new Set(templates.map((t) => t.category))], [templates]);
-  const list = useMemo(() => templates.filter((t) => (filter === "fav" ? favs.includes(t.id) : !filter || t.category === filter)), [filter, templates, favs]);
+  const signatureCount = templates.filter((t) => t.series === "signature").length;
+  const list = useMemo(
+    () => templates.filter((t) => (filter === "fav" ? favs.includes(t.id) : filter === "sig" ? t.series === "signature" : !filter || t.category === filter)),
+    [filter, templates, favs],
+  );
   const onClose = useCallback(() => setOpen(null), []);
   const chip = (active: boolean) =>
     `inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-sm font-medium transition ${active ? "bg-[#efe7dc] text-[#1d1a17]" : "border border-white/20 text-white/75 hover:border-white/60 hover:text-white"}`;
@@ -97,6 +101,14 @@ function Gallery({ templates }: { templates: TplLite[] }) {
             <button type="button" onClick={() => setFilter("fav")} aria-pressed={filter === "fav"} className={chip(filter === "fav")}>
               <HeartIcon on size={15} /> Đã thích ({favs.filter((id) => templates.some((t) => t.id === id)).length})
             </button>
+            {signatureCount > 0 && (
+              <button type="button" onClick={() => setFilter("sig")} aria-pressed={filter === "sig"} className={chip(filter === "sig")}>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M12 2l2.6 6.9L22 9.3l-5.6 4.7L18.2 22 12 17.8 5.8 22l1.8-8L2 9.3l7.4-.4z" />
+                </svg>
+                Signature ({signatureCount})
+              </button>
+            )}
             {categories.map((c) => (
               <button key={c} type="button" onClick={() => setFilter(c)} aria-pressed={filter === c} className={chip(filter === c)}>
                 {c}
@@ -104,7 +116,9 @@ function Gallery({ templates }: { templates: TplLite[] }) {
             ))}
           </nav>
           <p className="mt-3 text-sm text-white/55">
-            {list.length} thiết kế · mỗi mẫu đổi được màu chủ đạo, hiệu ứng và phần hiển thị ngay trong trình thiết kế.
+            {filter === "sig"
+              ? "Signature Series: mẫu phá cách, mỗi mẫu một cách mở thiệp tương tác riêng. Máy yếu tự chuyển sang màn mở gọn."
+              : `${list.length} thiết kế · mỗi mẫu đổi được màu chủ đạo, hiệu ứng và phần hiển thị ngay trong trình thiết kế.`}
           </p>
         </div>
       </section>

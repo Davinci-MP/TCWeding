@@ -1,5 +1,6 @@
 import { googleFontsUrl } from "@/lib/fonts";
 import type { DemoPhotoKey, EffectKind } from "@/lib/invitation";
+import type { GateKind } from "./signature";
 import { familyOf, luminance, PALETTES } from "./palettes";
 
 // Danh sách mẫu thiệp. Thêm mẫu mới: thêm 1 object vào TEMPLATES
@@ -36,7 +37,12 @@ export type HeroVariant =
   | "ink"
   | "moon"
   | "offset"
-  | "pearl";
+  | "pearl"
+  // Signature Series (src/templates/signature.tsx)
+  | "pass"
+  | "reveal"
+  | "gazette"
+  | "desk";
 export type Ornament = "line" | "songhy" | "none" | "leaf" | "star" | "heart" | "lotus" | "wave" | "deco" | "blossom" | "laurel" | "sprig" | "enso";
 
 /** Hệ bố cục cho các mục bên trong thiệp — làm các mẫu khác nhau ở cả phần thân. */
@@ -64,6 +70,12 @@ type TemplateBase = {
   hero: HeroVariant;
   ornament: Ornament;
   headingUppercase?: boolean;
+  /** Dòng mẫu: "signature" = Signature Series (phá cách, có màn mở thiệp tương tác riêng). Không có = mẫu cổ điển. */
+  series?: "signature";
+  /** Kiểu mở thiệp riêng (Signature). Không có = hai cánh thiệp mở ra như các mẫu khác. */
+  gate?: GateKind;
+  /** Mô tả ngắn cách tương tác, hiện trên thẻ mẫu (vd "Xé cuống vé"). */
+  interaction?: string;
   fonts: { heading: string; body: string; script: string };
   colors: {
     bg: string;
@@ -837,7 +849,86 @@ const LATE: TemplateDef[] = [
   },
 ];
 
-export const TEMPLATES: TemplateDef[] = [...ORIGINALS, ...VARIANTS, ...LATE];
+/**
+ * Signature Series: 4 mẫu phá cách, mỗi mẫu một phần đầu thiệp và màn mở thiệp tương tác riêng.
+ * Phần thân thiệp dùng lại các hệ bố cục có sẵn, nên mọi dữ liệu thiệp đều tương thích. Nối vào CUỐI (TC-109…).
+ */
+const SIGNATURE: TemplateDef[] = [
+  {
+    id: "sig-boarding",
+    name: "Chuyến Bay Chung Đôi",
+    description: "Thẻ lên tàu dọc: quê nhà trai cất cánh, quê nhà gái hạ cánh, khách là hành khách hạng thương gia. Xé cuống vé để mở thiệp.",
+    category: "Hiện đại",
+    premium: false,
+    series: "signature",
+    gate: "ticket",
+    interaction: "Xé cuống vé",
+    hero: "pass",
+    ornament: "none",
+    fonts: { heading: "'Space Grotesk', sans-serif", body: "'Be Vietnam Pro', sans-serif", script: "'Allura', cursive" },
+    colors: { bg: "#f4efe4", surface: "#fffaf1", text: "#16282b", muted: "#5f6f70", primary: "#d9612f", accent: "#f2d9c4", onPrimary: "#ffffff", heroBg: "#0f2a2e", heroText: "#eef3ef" },
+    effect: "none",
+    frame: "rounded",
+    demoCover: "coupleSunset",
+    layout: "modern",
+  },
+  {
+    id: "sig-wax",
+    name: "Dấu Sáp Hẹn Ước",
+    description: "Phong bì giấy da niêm sáp đỏ: chạm để bẻ dấu sáp, rồi cào lớp nhũ vàng để lộ ngày cưới.",
+    category: "Sang trọng",
+    premium: false,
+    series: "signature",
+    gate: "wax",
+    interaction: "Bẻ sáp · cào ngày",
+    hero: "reveal",
+    ornament: "laurel",
+    fonts: { heading: "'Cormorant Garamond', serif", body: "'EB Garamond', serif", script: "'Great Vibes', cursive" },
+    colors: { bg: "#f6efe3", surface: "#fffaf2", text: "#2b1d16", muted: "#7a6556", primary: "#8c1c24", accent: "#e8d6bd", onPrimary: "#fff7ee", heroBg: "#efe4d2", heroText: "#2b1d16" },
+    effect: "none",
+    frame: "arch",
+    demoCover: "coupleVeilKiss",
+    layout: "heritage",
+  },
+  {
+    id: "sig-gazette",
+    name: "Báo Tin Vui",
+    description: "Trang nhất báo giấy: tít lớn, cột tin lịch cưới, mục \u201cthời tiết tình yêu\u201d. Mở tờ báo gấp đôi để đọc.",
+    category: "Hiện đại",
+    premium: false,
+    series: "signature",
+    gate: "press",
+    interaction: "Mở tờ báo",
+    hero: "gazette",
+    ornament: "line",
+    fonts: { heading: "'Playfair Display', serif", body: "'Spectral', serif", script: "'Allura', cursive" },
+    colors: { bg: "#f4f1e8", surface: "#fbf9f3", text: "#1b1a17", muted: "#5d5a52", primary: "#b3261e", accent: "#e6e0cf", onPrimary: "#ffffff", heroBg: "#f2eee3", heroText: "#1b1a17" },
+    effect: "none",
+    frame: "rect",
+    demoCover: "coupleBW",
+    layout: "editorial",
+  },
+  {
+    id: "sig-desk",
+    name: "Bàn Gỗ Kỷ Niệm",
+    description: "Polaroid dán băng keo trên mặt bàn gỗ, giấy nhớ ghi ngày cưới. Chạm để \u201crửa\u201d tấm ảnh và mở thiệp, chạm từng tấm để xem rõ.",
+    category: "Lãng mạn",
+    premium: false,
+    series: "signature",
+    gate: "develop",
+    interaction: "Rửa ảnh polaroid",
+    hero: "desk",
+    ornament: "heart",
+    fonts: { heading: "'Fraunces', serif", body: "'Nunito', sans-serif", script: "'Dancing Script', cursive" },
+    colors: { bg: "#f7f1e7", surface: "#fffdf8", text: "#3a2f26", muted: "#7c6a5a", primary: "#a0522d", accent: "#f1e2c8", onPrimary: "#ffffff", heroBg: "#7a5638", heroText: "#f6efe3" },
+    effect: "none",
+    frame: "polaroid",
+    demoCover: "coupleField",
+    layout: "journal",
+  },
+];
+
+export const TEMPLATES: TemplateDef[] = [...ORIGINALS, ...VARIANTS, ...LATE, ...SIGNATURE];
 /** Thiết kế gốc của một mẫu (chính nó nếu không phải biến thể màu). */
 export const designOf = (t: Pick<TemplateDef, "id" | "baseId">) => t.baseId ?? t.id;
 /** Đầu thiệp tối hay sáng (dùng để gợi ý chữ trên ảnh thu nhỏ). */
