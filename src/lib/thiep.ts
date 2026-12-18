@@ -48,6 +48,7 @@ export function toTplLite(t: TemplateDef & { isPremium: boolean }) {
     fonts: fontLabel(t),
     design: (base ?? t).name,
     color: t.colorName ?? "Màu gốc",
+    ...(t.series ? { series: t.series, interaction: t.interaction } : {}),
   };
 }
 

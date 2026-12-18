@@ -14,7 +14,7 @@ import { lunarText } from "@/lib/lunar";
 import { baseOfVariant, HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, getSlideStyle, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
 import { TRACKS } from "@/templates/music/tracks";
 import { FRAME_MSG } from "./DraftFrame";
-import { HeartIcon, type TplLite } from "./TemplateCard";
+import { HeartIcon, SeriesBadge, type TplLite } from "./TemplateCard";
 import { clearDraft, loadDraft, saveDraft } from "./draftStore";
 import { useTemplateFavorites } from "./templateFavorites";
 import { uploadThiepPhoto } from "./upload";
@@ -273,7 +273,8 @@ function TemplatesPanel({ templates, value, onPick }: { templates: TplLite[]; va
   const [cat, setCat] = useState("");
   const [all, setAll] = useState(false);
   const categories = useMemo(() => [...new Set(templates.map((t) => t.category))], [templates]);
-  const list = useMemo(() => templates.filter((t) => (cat === "fav" ? favs.includes(t.id) : !cat || t.category === cat)), [templates, cat, favs]);
+  const list = useMemo(() => templates.filter((t) => (cat === "fav" ? favs.includes(t.id) : cat === "sig" ? t.series === "signature" : !cat || t.category === cat)), [templates, cat, favs]);
+  const sigCount = templates.filter((t) => t.series === "signature").length;
   const shown = useMemo(() => {
     if (all) return list;
     const first = list.slice(0, SHOWN);
@@ -290,6 +291,11 @@ function TemplatesPanel({ templates, value, onPick }: { templates: TplLite[]; va
         <button type="button" onClick={() => setCat("fav")} className={`${chip(cat === "fav")} inline-flex items-center gap-1`}>
           <HeartIcon on size={12} /> Đã thích ({favs.filter((id) => templates.some((t) => t.id === id)).length})
         </button>
+        {sigCount > 0 && (
+          <button type="button" onClick={() => setCat("sig")} className={chip(cat === "sig")}>
+            Signature ({sigCount})
+          </button>
+        )}
         {categories.map((c) => (
           <button key={c} type="button" onClick={() => setCat(c)} className={chip(cat === c)}>
             {c}
@@ -308,7 +314,10 @@ function TemplatesPanel({ templates, value, onPick }: { templates: TplLite[]; va
                   aria-pressed={on}
                   className={`block w-full cursor-pointer overflow-hidden rounded-xl border text-left transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-900/20 ${on ? "border-zinc-900 ring-2 ring-zinc-900/15" : "border-zinc-200 hover:border-zinc-400"}`}
                 >
-                  <TemplateThumb templateId={t.id} height={230} />
+                  <span className="relative block">
+                    <TemplateThumb templateId={t.id} height={230} />
+                    <SeriesBadge t={t} className="absolute left-1.5 top-1.5 scale-90" />
+                  </span>
                   <span className="block px-2.5 pb-2 pt-1.5">
                     <span className="flex items-center gap-1 text-[13px] font-semibold leading-tight">
                       {templateCode(t.id)}
@@ -319,7 +328,7 @@ function TemplatesPanel({ templates, value, onPick }: { templates: TplLite[]; va
                       )}
                       {on && <span className="ml-auto rounded-full bg-zinc-900 px-1.5 py-0.5 text-[10px] text-white">Đang dùng</span>}
                     </span>
-                    <span className="block truncate text-[11px] text-zinc-500">{t.name}</span>
+                    <span className="block truncate text-[11px] text-zinc-500">{t.interaction ? `${t.name} · ${t.interaction}` : t.name}</span>
                   </span>
                 </button>
               </li>

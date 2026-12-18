@@ -14,6 +14,7 @@ import { resolveMusic } from "./music/tracks";
 import { useFitHeroNames } from "./fit";
 import { accessiblePrimary } from "./palettes";
 import { GiftBox } from "./GiftFlow";
+import { SignatureGate } from "./signature";
 import { CalendarSection, Couple, DressCode, Events, Families, FeaturePhoto, QuoteSection, Schedule, Story, ThankYou, VideoSection } from "./sections";
 
 type Props = {
@@ -54,6 +55,8 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
   const music = useMusic(mode === "live" || mode === "demo" ? resolveMusic(data, tpl.id) : null);
   const s = data.sections;
   const date = formatDate(data.weddingDate);
+  // Mẫu thẻ cào: không in ngày cưới ở dải chữ chạy, để khách tự cào ra
+  const marqueeDate = tpl.gate === "wax" ? null : date;
   const monogram = initials(data.groom.name, data.bride.name).split("").join("·");
   const effect = data.effect || tpl.effect;
 
@@ -112,6 +115,17 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
         {fieldFonts && <link rel="stylesheet" href={fieldFonts} precedence="default" />}
         {fieldCss && <style>{fieldCss}</style>}
 
+        {tpl.gate ? (
+          <SignatureGate
+            kind={tpl.gate}
+            data={data}
+            guestName={guestName}
+            onOpen={() => {
+              setOpened(true);
+              music.play();
+            }}
+          />
+        ) : (
         <GateFold
           monogram={initials(data.groom.name, data.bride.name)}
           groom={data.groom.name}
@@ -124,6 +138,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
             music.play();
           }}
         />
+        )}
         {isImmersive(mode) && <ScrollProgress />}
         <FallingEffect kind={effect} color={primary} />
 
@@ -138,7 +153,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
             staticContent={
               <p className="tpl-heading px-5 text-center text-lg uppercase leading-relaxed tracking-[0.3em]">
                 {data.groom.name} & {data.bride.name}
-                {date ? ` ✦ ${date.short}` : ""}
+                {marqueeDate ? ` ✦ ${marqueeDate.short}` : ""}
                 {data.headline ? ` ✦ ${data.headline}` : ""}
               </p>
             }
@@ -149,7 +164,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
                   {data.groom.name} & {data.bride.name}
                 </span>
                 <span aria-hidden>✦</span>
-                <span>{date?.short ?? data.headline}</span>
+                <span>{marqueeDate?.short ?? data.headline}</span>
                 <span aria-hidden>✦</span>
                 <span>{data.headline}</span>
                 <span aria-hidden>✦</span>

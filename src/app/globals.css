@@ -165,6 +165,25 @@ html {
   animation: seal-pulse 2.4s ease-out infinite;
 }
 /* ---- Hiệu ứng mở đầu của các mẫu mới ---- */
+/* Signature · Dấu Sáp Hẹn Ước: hai nửa dấu sáp tách ra rồi rơi */
+@keyframes tpl-sig-crack-l {
+  to {
+    transform: translate(-46px, 90px) rotate(-38deg);
+    opacity: 0;
+  }
+}
+@keyframes tpl-sig-crack-r {
+  to {
+    transform: translate(46px, 110px) rotate(34deg);
+    opacity: 0;
+  }
+}
+.tpl-sig-crack-l {
+  animation: tpl-sig-crack-l 0.9s cubic-bezier(0.5, 0, 0.75, 0.4) 0.15s both;
+}
+.tpl-sig-crack-r {
+  animation: tpl-sig-crack-r 0.9s cubic-bezier(0.5, 0, 0.75, 0.4) 0.15s both;
+}
 @keyframes curtain-l {
   to { transform: translate3d(-102%, 0, 0); }
 }
