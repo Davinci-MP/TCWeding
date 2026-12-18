@@ -59,7 +59,10 @@ export function LedGallery() {
                 <Thumb data={DEFAULT_DESIGN.data} opts={{ ...DEFAULT_DESIGN.opts, ...pr.opts, preset: pr.id }} photos={photos} tick={tick} width={640} />
                 <span className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="min-w-0">
-                    <span className="block font-semibold">{pr.name}</span>
+                    <span className="block font-semibold">
+                      {pr.name}
+                      {pr.tag && <span className="ml-2 rounded-full bg-zinc-900 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-[#f1d58a]">{pr.tag}</span>}
+                    </span>
                     <span className="block truncate text-sm text-zinc-500">{pr.note ?? "Phối sẵn màu, font và bố cục"}</span>
                   </span>
                   <span className="shrink-0 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white opacity-90 group-hover:opacity-100">Dùng mẫu</span>

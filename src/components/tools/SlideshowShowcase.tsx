@@ -39,7 +39,10 @@ export function SlideshowShowcase() {
                 <Link href={`/slideshow/thiet-ke?mau=${t.id}`} className="block overflow-hidden rounded-xl ring-1 ring-white/10 transition hover:ring-white/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40" aria-label={`Làm slideshow theo mẫu ${t.name}`}>
                   <SlideThumb text={DEFAULT_DESIGN.text} opts={{ ...DEFAULT_DESIGN.opts, ...t.opts }} photos={photos} captions={SAMPLE_CAPTIONS} tick={tick} width={560} />
                 </Link>
-                <p className="mt-3 font-semibold">{t.name}</p>
+                <p className="mt-3 font-semibold">
+                  {t.name}
+                  {t.tag && <span className="ml-2 rounded-full bg-[#f1d58a] px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-[#1d1a17]">{t.tag}</span>}
+                </p>
                 <p className="text-sm text-white/60">{t.note}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link href={`/slideshow/thiet-ke?mau=${t.id}`} className="inline-flex min-h-10 items-center rounded-full bg-[#efe7dc] px-4 text-sm font-semibold text-[#1d1a17] hover:bg-white">

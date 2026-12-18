@@ -11,13 +11,29 @@ import { normalizeSlide, type Music } from "./slideshowShared";
  * Trang trình chiếu slideshow: chạy toàn màn hình trên máy chiếu ở tiệc, lặp lại khi hết.
  * Trình duyệt chặn tự phát tiếng, nên lần đầu cần bấm "Bắt đầu chiếu" để bật nhạc.
  */
+/** Khung tối tạm thời cho ảnh chưa tải xong. */
+let ph: SlidePhoto | null = null;
+function placeholder(): SlidePhoto {
+  if (ph || typeof document === "undefined") return ph ?? ({} as SlidePhoto);
+  const c = document.createElement("canvas");
+  c.width = 16;
+  c.height = 9;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#16130f";
+  g.fillRect(0, 0, 16, 9);
+  ph = { id: "placeholder", image: c, backdrop: c, thumb: "" };
+  return ph;
+}
+
 export function SlidePlayer({ state, photos: urls, library }: { state: unknown; photos: string[]; library: LibraryTrack[] }) {
   const raw = state as { captions?: string[]; music?: Music } & Parameters<typeof normalizeSlide>[0];
   const design = normalizeSlide(raw);
   const captions = raw?.captions ?? [];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [photos, setPhotos] = useState<SlidePhoto[]>([]);
+  // Ảnh tải dần theo thứ tự chiếu: chiếu ngay khi 2 ảnh đầu xong, ảnh kế tiếp luôn được tải trước.
+  // Số ảnh cố định từ đầu (ảnh chưa xong dùng khung tối) nên dòng thời gian không nhảy khi ảnh về.
+  const photosRef = useRef<SlidePhoto[]>(urls.map(() => placeholder()));
   const [ready, setReady] = useState(false);
   const [started, setStarted] = useState(false);
   const { idle, full } = useIdle();
@@ -25,10 +41,24 @@ export function SlidePlayer({ state, photos: urls, library }: { state: unknown; 
 
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      loadLookFonts(getSlideLook(design.opts.look)),
-      Promise.all(urls.map((u) => preparePhotoUrl(u).catch(() => null))).then((l) => alive && setPhotos(l.filter((x): x is SlidePhoto => !!x))),
-    ]).then(() => alive && setReady(true));
+    let next = 0;
+    let done = 0;
+    const firstN = Math.min(2, urls.length);
+    let markFirst: () => void = () => {};
+    const firstReady = new Promise<void>((r) => (markFirst = r));
+    if (!firstN) markFirst();
+    const worker = async () => {
+      while (alive && next < urls.length) {
+        const i = next++;
+        const p = await preparePhotoUrl(urls[i]).catch(() => null);
+        if (!alive) return;
+        if (p) photosRef.current[i] = p;
+        if (++done >= firstN) markFirst();
+      }
+    };
+    worker();
+    worker();
+    Promise.all([loadLookFonts(getSlideLook(design.opts.look)), firstReady]).then(() => alive && setReady(true));
     // Dựng sẵn nhạc trong lúc chờ, để bấm bắt đầu là phát ngay
     musicUrl(design.music, library).then((url) => {
       if (!alive || !url) return;
@@ -47,20 +77,20 @@ export function SlidePlayer({ state, photos: urls, library }: { state: unknown; 
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx || !ready) return;
-    const total = slideTotal(photos.length, design.opts);
+    const total = slideTotal(photosRef.current.length, design.opts);
     // Phim kể chuyện: chiếu hết thì nghỉ 3 giây trên màn đen rồi chiếu lại
     const cycle = design.opts.mode === "loop" ? total : total + 3000;
     const start = performance.now();
     let raf = 0;
     const tick = () => {
       const t = started ? (performance.now() - start) % cycle : 2600;
-      drawSlideshow(ctx, t, photos, captions, design.text, design.opts);
+      drawSlideshow(ctx, t, photosRef.current, captions, design.text, design.opts);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, photos, started]);
+  }, [ready, started]);
 
   function begin() {
     setStarted(true);

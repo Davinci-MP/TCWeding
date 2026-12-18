@@ -153,9 +153,29 @@ export type LedOptions = {
   /** Ngày cưới một dòng, hoặc dạng lịch: THÁNG 12 · 20 · NĂM 2026. */
   dateStyle: "line" | "calendar";
   lunarOn: boolean;
+  /** Sân khấu: cảnh đang chiếu (0–5), chiếu tự động lần lượt hay chọn tay từ tab điều khiển. */
+  stageScene?: number;
+  stageAuto?: boolean;
+  /** Thời điểm (cùng mốc với t) bắt đầu cảnh hiện tại, để chữ hiện lại từ đầu khi đổi cảnh. */
+  stageSince?: number;
+  /** Vùng an toàn: lề (tỉ lệ 0 – 0.15 mỗi cạnh) chữ và ảnh không vượt qua, cho màn LED bị che / cắt mép. */
+  safe?: number;
 };
 
-export type LedMode = "static" | "scenes";
+/** Tĩnh: mọi thông tin cùng lúc. Chuyển cảnh: lần lượt tự động. Sân khấu: 6 cảnh, điều khiển từ tab riêng. */
+export type LedMode = "static" | "scenes" | "stage";
+
+type Block = "mono" | "eyebrow" | "names" | "date" | "lunar" | "time" | "venue" | "family" | "bigMessage" | "message" | "namesSmall" | "stageMsg";
+
+/** 6 cảnh của chế độ Sân khấu, theo trình tự một buổi tiệc cưới. */
+export const STAGE_SCENES: { id: string; name: string; note: string; blocks: Block[]; msg?: string }[] = [
+  { id: "chao-don", name: "Chào đón", note: "Tên đôi, lời chào khi khách vào", blocks: ["mono", "eyebrow", "names"] },
+  { id: "lich-le", name: "Lịch lễ", note: "Ngày, âm lịch, giờ, nơi tổ chức", blocks: ["date", "lunar", "time", "venue"] },
+  { id: "gia-dinh", name: "Hai gia đình", note: "Bố mẹ hai bên", blocks: ["family"] },
+  { id: "nghi-le", name: "Nghi lễ", note: "Mời khách ổn định chỗ ngồi", blocks: ["stageMsg", "namesSmall"], msg: "Xin mời quý khách an toạ, nghi lễ thành hôn sắp bắt đầu" },
+  { id: "nang-ly", name: "Nâng ly", note: "Mời khách cùng chúc mừng", blocks: ["stageMsg", "namesSmall"], msg: "Mời quý khách cùng nâng ly chúc mừng hạnh phúc" },
+  { id: "cam-on", name: "Cảm ơn", note: "Lời nhắn khi tiễn khách", blocks: ["bigMessage", "namesSmall"] },
+];
 
 export const DEFAULT_OPTIONS: LedOptions = {
   theme: "ruou-vang",
@@ -177,10 +197,14 @@ export const DEFAULT_OPTIONS: LedOptions = {
   show: { date: true, family: true, message: true },
   dateStyle: "line",
   lunarOn: true,
+  stageScene: 0,
+  stageAuto: false,
+  safe: 0,
 };
 
 /** Kiểu gợi ý: phối sẵn màu, bố cục, font, khung và hiệu ứng. */
-export const LED_PRESETS: { id: string; name: string; note?: string; opts: Partial<LedOptions> }[] = [
+export const LED_PRESETS: { id: string; name: string; note?: string; tag?: string; opts: Partial<LedOptions> }[] = [
+  { id: "san-khau", name: "LED Stage · Sân khấu", tag: "Stage", note: "6 cảnh theo buổi tiệc, điều khiển từ tab riêng", opts: { backdrop: "galaxy", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "stage", stageAuto: false, stageScene: 0, safe: 0.04, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
   { id: "tinh-tu", name: "Tinh Tú · sao rơi", note: "Trần và thảm sao lấp lánh", opts: { backdrop: "starfall", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
   { id: "ngan-ha", name: "Ngân Hà", note: "Dải ngân hà vắt chéo bầu trời", opts: { backdrop: "galaxy", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
   { id: "troi-sao", name: "Trời Sao", note: "Viền kim tuyến, sao băng", opts: { backdrop: "nightsky", theme: "bac", layout: "monogram", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true } } },
@@ -842,8 +866,6 @@ function backdropTone(p: Palette): Tone {
   };
 }
 
-type Block = "mono" | "eyebrow" | "names" | "date" | "lunar" | "time" | "venue" | "family" | "bigMessage" | "message" | "namesSmall";
-
 /** Danh sách cảnh khi chuyển cảnh (bỏ cảnh không có nội dung hoặc đã tắt). */
 export function ledScenes(data: LedData, opts: LedOptions): Block[][] {
   const show = opts.show ?? DEFAULT_OPTIONS.show;
@@ -856,7 +878,31 @@ export function ledScenes(data: LedData, opts: LedOptions): Block[][] {
 
 /** Độ dài một vòng video: chuyển cảnh thì bằng số cảnh × thời lượng mỗi cảnh. */
 export function ledLoopMs(data: LedData, opts: LedOptions, staticMs: number) {
+  if (opts.mode === "stage") return STAGE_SCENES.length * (opts.sceneSec || 8) * 1000;
   return opts.mode === "scenes" ? ledScenes(data, opts).length * (opts.sceneSec || 8) * 1000 : staticMs;
+}
+
+/** Khung chỉ dẫn vùng an toàn (chỉ vẽ trong trình chỉnh sửa, không có trên màn chiếu / video). */
+export function drawSafeGuide(ctx: CanvasRenderingContext2D, W: number, H: number, safe: number) {
+  if (!(safe > 0)) return;
+  const u = Math.min(W, H);
+  ctx.save();
+  ctx.fillStyle = "rgba(255,64,64,.12)";
+  ctx.fillRect(0, 0, W, H * safe);
+  ctx.fillRect(0, H * (1 - safe), W, H * safe);
+  ctx.fillRect(0, H * safe, W * safe, H * (1 - 2 * safe));
+  ctx.fillRect(W * (1 - safe), H * safe, W * safe, H * (1 - 2 * safe));
+  ctx.setLineDash([u * 0.02, u * 0.012]);
+  ctx.lineWidth = Math.max(2, u * 0.003);
+  ctx.strokeStyle = "rgba(255,90,90,.95)";
+  ctx.strokeRect(W * safe, H * safe, W * (1 - 2 * safe), H * (1 - 2 * safe));
+  ctx.setLineDash([]);
+  ctx.font = `600 ${Math.round(u * 0.026)}px system-ui, sans-serif`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "rgba(255,120,120,.95)";
+  ctx.fillText(`Vùng an toàn ${Math.round(safe * 100)}%`, W * safe + u * 0.012, H * safe + u * 0.012);
+  ctx.restore();
 }
 
 export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, data: LedData, opts: LedOptions, loopMs: number, photos: NonNullable<LedPhoto>[] = []) {
@@ -917,6 +963,14 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     drawMotif(ctx, W, H, c, p);
   }
   drawEffect(ctx, W, H, c, p, effect, opts.density);
+
+  // Vùng an toàn: nền phủ kín màn, còn ảnh, chữ và khung viền thu vào trong lề
+  const safe = Math.min(0.15, Math.max(0, opts.safe ?? 0));
+  if (safe > 0) {
+    ctx.save();
+    ctx.translate(W * safe, H * safe);
+    ctx.scale(1 - 2 * safe, 1 - 2 * safe);
+  }
 
   // 2. Vùng ảnh / khung vòm và vùng chữ
   let box: Box = { x: 0, y: 0, w: W, h: H };
@@ -991,12 +1045,25 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const wideBox = bw / bh > 2.2;
   const tallBox = bh > bw * 1.15;
   // Tĩnh: mọi khối cùng lúc. Chuyển cảnh: chỉ khối của cảnh hiện tại, thời gian tính lại từ đầu cảnh.
-  const scenesMode = opts.mode === "scenes";
+  const stageMode = opts.mode === "stage";
+  const scenesMode = opts.mode === "scenes" || stageMode;
   const show = opts.show ?? DEFAULT_OPTIONS.show;
   let blocks: Block[];
   let tt = t;
   let LL = loopMs;
-  if (scenesMode) {
+  let stageText = "";
+  const hasFamily = [data.groomFather, data.groomMother, data.brideFather, data.brideMother].some((x) => x?.trim());
+  if (stageMode) {
+    // Tự động (và khi xuất video): lần lượt 6 cảnh. Chọn tay: giữ nguyên cảnh, chữ hiện lại từ lúc đổi cảnh.
+    const sceneMs = loopMs / STAGE_SCENES.length;
+    const auto = opts.stageAuto ?? false;
+    const i = auto ? Math.max(0, Math.min(STAGE_SCENES.length - 1, Math.floor(t / sceneMs) || 0)) : Math.max(0, Math.min(STAGE_SCENES.length - 1, Math.round(opts.stageScene ?? 0)));
+    const sc = STAGE_SCENES[i];
+    blocks = sc.id === "gia-dinh" && !hasFamily ? ["names"] : sc.blocks;
+    stageText = sc.msg ?? "";
+    tt = auto ? t - i * sceneMs : Math.max(0, t - (opts.stageSince ?? 0));
+    LL = auto ? sceneMs : 1e12;
+  } else if (scenesMode) {
     const list = ledScenes(data, opts);
     const sceneMs = loopMs / list.length;
     const i = Math.max(0, Math.min(list.length - 1, Math.floor(t / sceneMs) || 0));
@@ -1199,8 +1266,8 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         });
       }
     }
-    if (has("bigMessage")) {
-      const text = data.message.trim() || "Cảm ơn quý khách đã đến chung vui cùng gia đình";
+    if (has("bigMessage") || has("stageMsg")) {
+      const text = has("stageMsg") ? stageText : data.message.trim() || "Cảm ơn quý khách đã đến chung vui cùng gia đình";
       const msgSize = nameSize * 0.48;
       ctx.font = nf.css(msgSize);
       const lines = wrap(ctx, text, maxW * 0.9);
@@ -1279,6 +1346,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   ctx.shadowBlur = 0;
 
   drawFrame(ctx, W, H, c, p, opts.frame, ink.accent);
+  if (safe > 0) ctx.restore();
   drawFinish(ctx, W, H, c, p, onPhoto);
   ctx.restore();
 }

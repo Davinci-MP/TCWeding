@@ -19,7 +19,7 @@ const TITLE_MS = 6500;
 const TR = 1100;
 
 export type SlideMode = "story" | "loop";
-export type SlideFrame = "full" | "cinema" | "mat" | "polaroid" | "split";
+export type SlideFrame = "full" | "cinema" | "mat" | "polaroid" | "split" | "outtakes" | "route" | "ambient";
 export type SlideTransition = "fade" | "flash" | "zoom" | "push" | "wipe" | "drop";
 export type SlideOverlay = "none" | "lower" | "corner";
 
@@ -33,7 +33,12 @@ export const SLIDE_FRAMES: Record<SlideFrame, { name: string; note: string }> = 
   mat: { name: "Ảnh lồng khung", note: "Ảnh đặt giữa nền màu, viền mảnh" },
   polaroid: { name: "Ảnh polaroid", note: "Ảnh in rơi xuống, xếp chồng" },
   split: { name: "Chia đôi", note: "Ảnh một bên, tên và chú thích một bên" },
+  outtakes: { name: "Mặt A · Mặt B", note: "Đĩa than trượt khỏi bìa, mỗi ảnh một bài" },
+  route: { name: "Hành trình", note: "Đường đi trên bản đồ, mỗi ảnh một điểm dừng" },
+  ambient: { name: "Bento đổi màu", note: "Lưới nhiều ảnh, đổi từng ô, nền đổi màu chậm" },
 };
+/** Khung không dùng lớp chữ phủ (đã có chữ riêng trong bố cục). */
+const OWN_TEXT_FRAMES: SlideFrame[] = ["split", "outtakes", "route", "ambient"];
 export const SLIDE_TRANSITIONS: Record<SlideTransition, string> = {
   fade: "Mờ dần",
   flash: "Lộ sáng phim",
@@ -224,6 +229,9 @@ function drawRule(ctx: CanvasRenderingContext2D, cx: number, y: number, half: nu
 }
 
 type Ctx = {
+  /** Thời điểm trong vòng chiếu và độ dài vòng (nền đổi màu của Ambient khép vòng liền mạch). */
+  t: number;
+  total: number;
   ctx: CanvasRenderingContext2D;
   look: SlideLook;
   opts: SlideOpts;
@@ -543,6 +551,407 @@ function drawSplit(c: Ctx, k: number, local: number, len: number) {
   ctx.restore();
 }
 
+/* ---------------- Mặt A · Mặt B: mỗi ảnh một "bài hát" ---------------- */
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number) {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let cur = "";
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(next).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
+      if (lines.length === maxLines - 1) break;
+    } else cur = next;
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines;
+}
+
+function drawOuttakes(c: Ctx, k: number, local: number, len: number) {
+  const { ctx, look } = c;
+  const n = c.photos.length;
+  const half = Math.ceil(n / 2);
+  const sideB = n > 1 && k >= half;
+  const no = sideB ? k - half + 1 : k + 1;
+  const ink = look.light ? look.bg : look.text;
+  // Nền tối như bìa đĩa trong phòng thu
+  ctx.fillStyle = look.light ? look.text : look.bg;
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  const glow = ctx.createRadialGradient(560, 540, 0, 560, 540, 900);
+  glow.addColorStop(0, hexA(look.accent, 0.18));
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+
+  const S = 740;
+  const sx = 150;
+  const sy = (SLIDE_H - S) / 2;
+  // Đĩa than trượt ra khỏi bìa rồi quay
+  const slide = easeOut((local - 250) / 1300);
+  const cx = sx + S / 2 + slide * S * 0.42;
+  const cy = sy + S / 2;
+  const R = S * 0.47;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((local / 1000) * 0.9);
+  ctx.fillStyle = "#111";
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.05)";
+  for (let r = R * 0.42; r < R * 0.98; r += 7) {
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Vệt sáng trên rãnh đĩa
+  const sheen = ctx.createLinearGradient(-R, -R, R, R);
+  sheen.addColorStop(0.35, "rgba(255,255,255,0)");
+  sheen.addColorStop(0.5, "rgba(255,255,255,.10)");
+  sheen.addColorStop(0.65, "rgba(255,255,255,0)");
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = look.accent;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.32, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = look.light ? look.text : look.bg;
+  ctx.textAlign = "center";
+  ctx.font = heading(c, 34);
+  ctx.fillText(sideB ? "MẶT B" : "MẶT A", 0, -8);
+  ctx.font = script(c, 40);
+  ctx.fillText(c.initials, 0, 44);
+  ctx.beginPath();
+  ctx.arc(0, 0, 8, 0, Math.PI * 2);
+  ctx.fillStyle = "#111";
+  ctx.fill();
+  ctx.restore();
+
+  // Bìa đĩa: ảnh cưới
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.55)";
+  ctx.shadowBlur = 50;
+  ctx.shadowOffsetX = 18;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(sx, sy, S, S);
+  ctx.restore();
+  kenBurns(c, c.photos[k], k, clamp01(local / len), sx, sy, S, S, false);
+  ctx.strokeStyle = "rgba(255,255,255,.08)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(sx + 1, sy + 1, S - 2, S - 2);
+
+  // Danh sách bài
+  const x0 = 1180;
+  const colW = SLIDE_W - x0 - 120;
+  const a = easeOut((local - 500) / 900);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.textAlign = "left";
+  setSpacing(ctx, 8);
+  ctx.font = heading(c, 24);
+  ctx.fillStyle = hexA(look.accent, 0.95);
+  ctx.fillText(`${sideB ? "MẶT B" : "MẶT A"} · BÀI ${String(no).padStart(2, "0")}`, x0, 300);
+  setSpacing(ctx, 0);
+  const title = c.captions[k]?.trim() || `Khoảnh khắc ${String(k + 1).padStart(2, "0")}`;
+  ctx.font = headingItalic(c, 76);
+  ctx.fillStyle = ink;
+  const lines = wrapLines(ctx, title, colW, 2);
+  lines.forEach((l, i) => ctx.fillText(l, x0, 400 + i * 86));
+  const yy = 400 + lines.length * 86 + 10;
+  fitFont(ctx, c.names, (s) => script(c, s), 54, colW);
+  ctx.fillStyle = hexA(ink, 0.8);
+  ctx.fillText(c.names, x0, yy);
+  // Thanh tiến độ của "bài"
+  const p = clamp01(local / len);
+  ctx.fillStyle = hexA(ink, 0.18);
+  ctx.fillRect(x0, yy + 50, colW, 4);
+  ctx.fillStyle = look.accent;
+  ctx.fillRect(x0, yy + 50, colW * p, 4);
+  const sec = Math.round((len / 1000) * p);
+  ctx.font = heading(c, 22);
+  ctx.fillStyle = hexA(ink, 0.6);
+  ctx.fillText(`0:${String(sec).padStart(2, "0")}`, x0, yy + 90);
+  ctx.textAlign = "right";
+  ctx.fillText(`0:${String(Math.round(len / 1000)).padStart(2, "0")}`, x0 + colW, yy + 90);
+  // Vài bài kế tiếp, mờ dần
+  ctx.textAlign = "left";
+  for (let j = 1; j <= 3; j++) {
+    const kk = k + j;
+    if (kk >= n) break;
+    const nb = kk >= half && n > 1;
+    ctx.globalAlpha = a * (0.55 - j * 0.13);
+    ctx.font = heading(c, 26);
+    ctx.fillStyle = ink;
+    const t2 = c.captions[kk]?.trim() || `Khoảnh khắc ${String(kk + 1).padStart(2, "0")}`;
+    ctx.fillText(`${nb ? "B" : "A"}${(nb ? kk - half : kk) + 1}  ${t2}`.slice(0, 48), x0, yy + 150 + j * 46);
+  }
+  ctx.restore();
+
+  // Thẻ lật sang mặt B
+  if (sideB && k === half) {
+    const f = 1 - smooth((local - 900) / 700);
+    if (f > 0) {
+      ctx.save();
+      ctx.globalAlpha *= f;
+      ctx.fillStyle = hexA(look.light ? look.text : look.bg, 0.92);
+      ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+      ctx.textAlign = "center";
+      ctx.fillStyle = look.accent;
+      ctx.font = heading(c, 220);
+      ctx.fillText("B", SLIDE_W / 2, SLIDE_H / 2 + 70);
+      setSpacing(ctx, 14);
+      ctx.font = heading(c, 30);
+      ctx.fillStyle = ink;
+      ctx.fillText("LẬT SANG MẶT B", SLIDE_W / 2, SLIDE_H / 2 + 170);
+      setSpacing(ctx, 0);
+      ctx.restore();
+    }
+  }
+}
+
+/* ---------------- Hành trình: đường đi trên bản đồ ---------------- */
+
+/** Toạ độ điểm dừng thứ k trên bản đồ (cố định theo k để mọi khung hình khớp nhau). */
+const stop = (k: number) => ({ x: 760 + k * 760, y: 560 + Math.sin(k * 1.25 + 0.6) * 210 });
+
+function drawRoute(c: Ctx, k: number, local: number) {
+  const { ctx, look } = c;
+  const n = c.photos.length;
+  const paper = look.light ? look.bg : look.bg;
+  const ink = look.text;
+  const m = smooth((local - 150) / 1700);
+  const from = stop(Math.max(0, k - 1));
+  const to = stop(k);
+  const here = { x: from.x + (to.x - from.x) * m, y: from.y + (to.y - from.y) * m };
+  // Điểm đang đứng nằm ở một phần ba dưới màn hình, thẻ ảnh mở ra phía trên
+  const camX = here.x - 960;
+  const camY = here.y - 790;
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  ctx.save();
+  ctx.translate(-camX, -camY);
+  // Lưới và đường đồng mức
+  const x0 = camX - 200;
+  const x1 = camX + SLIDE_W + 200;
+  ctx.strokeStyle = hexA(ink, 0.05);
+  ctx.lineWidth = 1;
+  for (let gx = Math.floor(x0 / 160) * 160; gx < x1; gx += 160) {
+    ctx.beginPath();
+    ctx.moveTo(gx, camY - 200);
+    ctx.lineTo(gx, camY + SLIDE_H + 200);
+    ctx.stroke();
+  }
+  for (let gy = Math.floor((camY - 200) / 160) * 160; gy < camY + SLIDE_H + 200; gy += 160) {
+    ctx.beginPath();
+    ctx.moveTo(x0, gy);
+    ctx.lineTo(x1, gy);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = hexA(ink, 0.07);
+  for (let j = 0; j < 9; j++) {
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += 40) {
+      const y = 80 + j * 120 + Math.sin(x / 260 + j * 0.9) * 46 + Math.sin(x / 90 + j) * 8;
+      if (x === x0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // Toàn bộ đường đi (nét đứt) và đoạn đã đi (nét liền)
+  const curve = (a: { x: number; y: number }, b: { x: number; y: number }) => ctx.bezierCurveTo(a.x + 300, a.y, b.x - 300, b.y, b.x, b.y);
+  ctx.setLineDash([14, 14]);
+  ctx.strokeStyle = hexA(ink, 0.28);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(stop(0).x - 600, stop(0).y);
+  for (let i = 0; i < n; i++) curve(i === 0 ? { x: stop(0).x - 600, y: stop(0).y } : stop(i - 1), stop(i));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = look.accent;
+  ctx.lineWidth = 8;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(stop(0).x - 600, stop(0).y);
+  for (let i = 0; i < k; i++) curve(i === 0 ? { x: stop(0).x - 600, y: stop(0).y } : stop(i - 1), stop(i));
+  if (k > 0 && m > 0) {
+    // Đoạn đang đi: vẽ một phần đường cong tới vị trí hiện tại
+    const steps = Math.max(2, Math.round(m * 30));
+    for (let s2 = 1; s2 <= steps; s2++) {
+      const uu = (m * s2) / steps;
+      const bx = (1 - uu) ** 3 * from.x + 3 * (1 - uu) ** 2 * uu * (from.x + 300) + 3 * (1 - uu) * uu ** 2 * (to.x - 300) + uu ** 3 * to.x;
+      const by = (1 - uu) ** 3 * from.y + 3 * (1 - uu) ** 2 * uu * from.y + 3 * (1 - uu) * uu ** 2 * to.y + uu ** 3 * to.y;
+      ctx.lineTo(bx, by);
+    }
+  }
+  ctx.stroke();
+  // Ghim các điểm dừng
+  for (let i = 0; i < n; i++) {
+    const p = stop(i);
+    if (p.x < x0 || p.x > x1) continue;
+    const done = i < k || (i === k && m > 0.95);
+    ctx.fillStyle = done ? look.accent : paper;
+    ctx.strokeStyle = done ? look.accent : hexA(ink, 0.4);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = done ? (look.light ? "#fff" : look.bg) : hexA(ink, 0.6);
+    ctx.font = heading(c, 18);
+    ctx.textAlign = "center";
+    ctx.fillText(String(i + 1), p.x, p.y + 6);
+  }
+  // Thẻ ảnh của điểm dừng hiện tại
+  const a = easeOut((local - 1300) / 800);
+  if (a > 0) {
+    const CW = 600;
+    const CH = 680;
+    const cxp = Math.max(camX + 80, Math.min(to.x - CW / 2 + 120, camX + SLIDE_W - CW - 80));
+    const cyp = Math.max(camY + 40, to.y - CH - 60);
+    ctx.save();
+    ctx.globalAlpha *= a;
+    ctx.translate(0, (1 - a) * 24);
+    ctx.strokeStyle = hexA(ink, 0.35);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y - 16);
+    ctx.lineTo(Math.min(Math.max(to.x, cxp + 30), cxp + CW - 30), cyp + CH);
+    ctx.stroke();
+    ctx.shadowColor = "rgba(0,0,0,.25)";
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = look.light ? "#fff" : look.bg;
+    ctx.fillRect(cxp, cyp, CW, CH);
+    ctx.shadowColor = "transparent";
+    kenBurns(c, c.photos[k], k, clamp01((local - 1300) / 6000), cxp + 18, cyp + 18, CW - 36, CW - 36, false);
+    ctx.textAlign = "left";
+    const cap = c.captions[k]?.trim() || `Điểm dừng ${String(k + 1).padStart(2, "0")}`;
+    fitFont(ctx, cap, (s) => headingItalic(c, s), 44, CW - 40);
+    ctx.fillStyle = ink;
+    ctx.fillText(cap, cxp + 22, cyp + CW + 24);
+    ctx.restore();
+  }
+  ctx.restore();
+  // Bảng chú giải cố định góc trên
+  ctx.save();
+  ctx.textAlign = "left";
+  setSpacing(ctx, 8);
+  ctx.font = heading(c, 22);
+  ctx.fillStyle = hexA(ink, 0.65);
+  ctx.fillText(`HÀNH TRÌNH · CHẶNG ${k + 1}/${n}`, 90, 100);
+  setSpacing(ctx, 0);
+  fitFont(ctx, c.names, (s) => script(c, s), 58, 760);
+  ctx.fillStyle = look.light ? look.accent : look.text;
+  ctx.fillText(c.names, 90, 170);
+  ctx.restore();
+}
+
+/* ---------------- Ambient: lưới bento, nền đổi màu chậm ---------------- */
+
+function hexToHsl(hex: string) {
+  const n = parseInt(hex.slice(1, 7), 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d2 = max - min;
+  const s2 = d2 === 0 ? 0 : d2 / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d2) h = max === r ? ((g - b) / d2) % 6 : max === g ? (b - r) / d2 + 2 : (r - g) / d2 + 4;
+  return { h: (h * 60 + 360) % 360, s: s2, l };
+}
+const hsl = (h: number, s2: number, l: number) => `hsl(${((h % 360) + 360) % 360} ${Math.round(s2 * 100)}% ${Math.round(l * 100)}%)`;
+
+/** Ô ảnh bento: ảnh mới nhất thuộc ô j (theo thứ tự ảnh) tính tới ảnh k. */
+function tilePhoto(n: number, k: number, j: number, tiles: number) {
+  for (let i = k; i >= 0; i--) if (i % tiles === j) return i;
+  // Đầu vòng: lấy ảnh cuối cùng thuộc ô đó (khớp với cuối vòng trước)
+  for (let i = n - 1; i >= 0; i--) if (i % tiles === j) return i;
+  return 0;
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawAmbient(c: Ctx, k: number, local: number, len: number) {
+  const { ctx, look } = c;
+  const n = c.photos.length;
+  // Nền đổi màu: sắc độ xoay quanh màu nhấn, đúng một vòng mỗi vòng chiếu nên nối liền mạch
+  const phase = c.total ? (c.t / c.total) * Math.PI * 2 : 0;
+  const base = hexToHsl(look.accent);
+  const s2 = Math.min(0.55, Math.max(0.25, base.s));
+  const l1 = look.light ? 0.86 : 0.2;
+  const g = ctx.createLinearGradient(0, 0, SLIDE_W, SLIDE_H);
+  g.addColorStop(0, hsl(base.h + Math.sin(phase) * 38, s2, l1));
+  g.addColorStop(1, hsl(base.h + 60 + Math.cos(phase) * 38, s2, l1 + (look.light ? -0.06 : 0.06)));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+
+  const M = 48;
+  const G = 24;
+  const tiles = [
+    { x: M, y: M, w: 1080, h: SLIDE_H - 2 * M },
+    { x: M + 1080 + G, y: M, w: SLIDE_W - 2 * M - 1080 - G, h: 470 },
+    { x: M + 1080 + G, y: M + 470 + G, w: 340, h: SLIDE_H - 2 * M - 470 - G },
+  ];
+  tiles.forEach((tl, j) => {
+    const idx = tilePhoto(n, k, j, tiles.length);
+    ctx.save();
+    roundRect(ctx, tl.x, tl.y, tl.w, tl.h, 28);
+    ctx.clip();
+    // Ảnh vừa đổi trôi chậm hơn ảnh cũ để mắt nhìn vào ô mới
+    const prog = idx === k ? clamp01(local / len) : 0.5;
+    kenBurns(c, c.photos[idx], idx, prog, tl.x, tl.y, tl.w, tl.h, false);
+    ctx.restore();
+  });
+  // Ô chữ: tên đôi, ngày
+  const tx = M + 1080 + G + 340 + G;
+  const ty = M + 470 + G;
+  const tw = SLIDE_W - M - tx;
+  const th = SLIDE_H - M - ty;
+  ctx.save();
+  roundRect(ctx, tx, ty, tw, th, 28);
+  ctx.fillStyle = hexA(look.light ? "#ffffff" : look.bg, 0.78);
+  ctx.fill();
+  ctx.textAlign = "center";
+  const cx = tx + tw / 2;
+  setSpacing(ctx, 6);
+  ctx.font = heading(c, 18);
+  ctx.fillStyle = hexA(look.text, 0.65);
+  ctx.fillText((c.text.eyebrow || "Lễ Thành Hôn").toUpperCase(), cx, ty + 90);
+  setSpacing(ctx, 0);
+  const [g1, b1] = c.names.split("&").map((x) => x.trim());
+  ctx.fillStyle = look.light ? look.accent : look.text;
+  fitFont(ctx, g1, (s) => script(c, s), 58, tw - 40);
+  ctx.fillText(g1, cx, ty + 180);
+  ctx.font = script(c, 40);
+  ctx.fillText("&", cx, ty + 232);
+  fitFont(ctx, b1 ?? "", (s) => script(c, s), 58, tw - 40);
+  ctx.fillText(b1 ?? "", cx, ty + 300);
+  if (c.dots) {
+    setSpacing(ctx, 4);
+    ctx.font = heading(c, 22);
+    ctx.fillStyle = hexA(look.text, 0.8);
+    ctx.fillText(c.dots, cx, ty + th - 50);
+    setSpacing(ctx, 0);
+  }
+  ctx.restore();
+}
+
 /* ---------------- Lớp chữ phủ trên ảnh ---------------- */
 
 function drawOverlay(c: Ctx, k: number, local: number, len: number) {
@@ -713,8 +1122,11 @@ function drawSeg(c: Ctx, seg: Seg, local: number, enter: number, exit: number) {
     else if (opts.frame === "cinema") drawCinema(c, k, local, len);
     else if (opts.frame === "mat") drawMat(c, k, local, len);
     else if (opts.frame === "split") drawSplit(c, k, local, len);
+    else if (opts.frame === "outtakes") drawOuttakes(c, k, local, len);
+    else if (opts.frame === "route") drawRoute(c, k, local);
+    else if (opts.frame === "ambient") drawAmbient(c, k, local, len);
     else drawFull(c, k, local, len);
-    if (opts.overlay !== "none" && opts.frame !== "split") drawOverlay(c, k, local, len);
+    if (opts.overlay !== "none" && !OWN_TEXT_FRAMES.includes(opts.frame)) drawOverlay(c, k, local, len);
   } else {
     const note = opts.lunarOn ? c.lunar : "";
     if (seg.kind === "outro") drawCard(c, c.photos[c.photos.length - 1], local, { eyebrow: c.names, title: text.thanks.trim() || "Cảm ơn quý khách", sub: c.dots });
@@ -740,6 +1152,8 @@ export function drawSlideshow(ctx: CanvasRenderingContext2D, rawT: number, photo
   const b = text.bride.trim() || "Cô dâu";
   const initial = (s: string) => [...(s.split(/\s+/).pop() ?? "")][0] ?? "";
   const c: Ctx = {
+    t,
+    total,
     ctx,
     look,
     opts,
