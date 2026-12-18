@@ -27,6 +27,15 @@ export function templateIdFrom(codeOrId: string) {
 
 export const templateHash = (id: string) => templateCode(id).toLowerCase();
 
+/**
+ * Biến thể màu đã bỏ khỏi thư viện mẫu: đổi về thiết kế gốc, giữ màu chủ đạo của biến thể
+ * (bản nháp cũ, link /thiep#tc-xx cũ). Không phải biến thể thì giữ nguyên.
+ */
+export function baseOfVariant(id: string): { id: string; primary: string } {
+  const t = TEMPLATES.find((x) => x.id === id);
+  return t?.baseId ? { id: t.baseId, primary: t.colors.primary } : { id, primary: "" };
+}
+
 /** Dữ liệu gọn của một mẫu để gửi xuống trình duyệt (thư viện mẫu, trang chủ). */
 export function toTplLite(t: TemplateDef & { isPremium: boolean }) {
   const base = t.baseId ? TEMPLATES.find((x) => x.id === t.baseId) : undefined;
@@ -239,6 +248,7 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
     const x = (v ?? {}) as Record<string, unknown>;
     return { cover: cleanFocus(x.cover), feature: cleanFocus(x.feature), thanks: cleanFocus(x.thanks) };
   };
+  const variant = baseOfVariant(str(r.templateId, 60));
   const hex = (v: unknown) => (/^#[0-9a-f]{6}$/i.test(str(v)) ? str(v).toLowerCase() : "");
   const events = Array.isArray(r.events)
     ? r.events.slice(0, 8).map((e) => {
@@ -256,7 +266,7 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
       })
     : base.events;
   return {
-    templateId: str(r.templateId, 60),
+    templateId: variant.id,
     groom: person(r.groom),
     bride: person(r.bride),
     headline: str(r.headline, 60),
@@ -270,7 +280,7 @@ export function normalizeDraft(raw: unknown): ThiepDraft {
     dressColors: Array.isArray(r.dressColors) ? r.dressColors.map(hex).filter(Boolean).slice(0, MAX_DRAFT_ITEMS.colors) : [],
     videoUrl: youtubeId(str(r.videoUrl, 300)) ? str(r.videoUrl, 300) : "",
     effect: str(r.effect) in EFFECT_LABELS ? str(r.effect) : "",
-    primaryColor: hex(r.primaryColor),
+    primaryColor: hex(r.primaryColor) || (/^#[0-9a-f]{6}$/i.test(variant.primary) ? variant.primary.toLowerCase() : ""),
     slots: slotsOf(r.slots),
     slotFocus: focusOf(r.slotFocus),
     frames: draftFrames(r.frames),
@@ -469,6 +479,13 @@ const fromPalettes: SlideStyle[] = ALL_PALETTES.flatMap((p, pi) =>
 
 export const SLIDE_STYLES: SlideStyle[] = [...fromTemplates, ...fromPalettes];
 export const getSlideStyle = (id: string) => SLIDE_STYLES.find((s) => s.id === id.toLowerCase());
+
+/**
+ * Mẫu slideshow để khách chọn: mỗi kiểu (kịch bản × chuyển cảnh) một mẫu. Các mẫu còn lại chỉ khác bảng màu
+ * (sinh theo từng biến thể màu của thiệp / từng bảng màu) nên không hiện nữa; vẫn giữ trong SLIDE_STYLES để
+ * mã SS-xx của đơn cũ đọc được.
+ */
+export const SLIDE_STYLES_SHOWN: SlideStyle[] = SLIDE_STYLES.filter((s, i) => SLIDE_STYLES.findIndex((x) => x.script.id === s.script.id && x.motion.id === s.motion.id) === i);
 
 /** Ảnh minh hoạ cho xem trước slideshow (12 cảnh = mở đầu + 10 ảnh + kết). */
 export const SLIDE_DEMO_PHOTOS = (

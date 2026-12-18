@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { googleFontsUrl } from "@/lib/fonts";
 import { DEMO_COUPLE } from "@/lib/invitation";
-import { SLIDE_DEMO_PHOTOS, SLIDE_MOTIONS, SLIDE_SCRIPTS, SLIDE_STYLES, type SlideStyle } from "@/lib/thiep";
+import { SLIDE_DEMO_PHOTOS, SLIDE_MOTIONS, SLIDE_SCRIPTS, SLIDE_STYLES_SHOWN as SLIDE_STYLES, type SlideStyle } from "@/lib/thiep";
 import { Icon } from "@/templates/icons";
 import { contrastRatio } from "@/templates/palettes";
 
