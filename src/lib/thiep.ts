@@ -480,13 +480,6 @@ const fromPalettes: SlideStyle[] = ALL_PALETTES.flatMap((p, pi) =>
 export const SLIDE_STYLES: SlideStyle[] = [...fromTemplates, ...fromPalettes];
 export const getSlideStyle = (id: string) => SLIDE_STYLES.find((s) => s.id === id.toLowerCase());
 
-/**
- * Mẫu slideshow để khách chọn: mỗi kiểu (kịch bản × chuyển cảnh) một mẫu. Các mẫu còn lại chỉ khác bảng màu
- * (sinh theo từng biến thể màu của thiệp / từng bảng màu) nên không hiện nữa; vẫn giữ trong SLIDE_STYLES để
- * mã SS-xx của đơn cũ đọc được.
- */
-export const SLIDE_STYLES_SHOWN: SlideStyle[] = SLIDE_STYLES.filter((s, i) => SLIDE_STYLES.findIndex((x) => x.script.id === s.script.id && x.motion.id === s.motion.id) === i);
-
 /** Ảnh minh hoạ cho xem trước slideshow (12 cảnh = mở đầu + 10 ảnh + kết). */
 export const SLIDE_DEMO_PHOTOS = (
   ["coupleClose", "coupleField", "coupleLaugh", "coupleVeilKiss", "coupleSunset", "coupleHill", "coupleWalk", "coupleBeach", "coupleForehead", "coupleDance"] as const

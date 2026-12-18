@@ -5,7 +5,7 @@ import { AlbumCard } from "@/components/studio/AlbumCard";
 import { ContactBlock } from "@/components/studio/Contact";
 import { Packages } from "@/components/studio/Packages";
 import { HomeInvitations } from "@/components/thiep/HomeInvitations";
-import { SlideshowGallery } from "@/components/thiep/SlideshowGallery";
+import { SlideshowShowcase } from "@/components/tools/SlideshowShowcase";
 import type { TplLite } from "@/components/thiep/TemplateCard";
 import { toTplLite } from "@/lib/thiep";
 import { heroTitleClass, sectionTitleClass } from "@/lib/typo";
@@ -212,7 +212,7 @@ export default async function StudioHome() {
             Ngày cưới, <em className="text-[#d8cdbf]">kể thành thước phim.</em>
           </h2>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/70">
-            Một bộ ảnh, những lời muốn nói. Từ lời chào, lời tri ân gia đình đến khoảnh khắc chung đôi — chiếu toàn màn hình trong tiệc cưới, xuất file MP4 Full HD.
+            Một bộ ảnh, những lời muốn nói. Phim kể chuyện cho lúc khai tiệc, hoặc chiếu lặp suốt buổi lễ. Trình chiếu bằng link kèm mã QR, hoặc tải video Full HD.
           </p>
           <div className="mb-12 mt-8 flex flex-wrap gap-3">
             <Link href="/thiep/thiet-ke" className="inline-flex min-h-12 items-center rounded-full bg-[#efe7dc] px-7 font-semibold text-[#1d1a17] transition hover:bg-white">
@@ -222,7 +222,7 @@ export default async function StudioHome() {
               Tự làm miễn phí ↗
             </Link>
           </div>
-          <SlideshowGallery />
+          <SlideshowShowcase />
         </div>
       </section>
 
