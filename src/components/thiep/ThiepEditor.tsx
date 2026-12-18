@@ -9,8 +9,9 @@ import { BankSelect } from "@/components/editor/BankSelect";
 import { setFrame, type ImgFrame } from "@/lib/imageFrame";
 import { DEMO_COUPLE, EFFECT_LABELS, SECTION_LABELS, uid, youtubeId } from "@/lib/invitation";
 import { getTemplateDef } from "@/templates/registry";
+import { SLIDE_TEMPLATES } from "@/lib/slideTemplates";
 import { lunarText } from "@/lib/lunar";
-import { baseOfVariant, HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, SLIDE_STYLES_SHOWN, getSlideStyle, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
+import { baseOfVariant, HIDEABLE_SECTIONS, MAX_DRAFT_ITEMS, MAX_THIEP_PHOTOS, PHOTO_SLOTS, resolveSlots, type PhotoSlot, getSlideStyle, emptyEvent, mainDate, sampleDraft, templateCode, templateHash, templateIdFrom, type DraftGift, type DraftPerson, type ThiepDraft } from "@/lib/thiep";
 import { TRACKS } from "@/templates/music/tracks";
 import { FRAME_MSG } from "./DraftFrame";
 import { HeartIcon, type TplLite } from "./TemplateCard";
@@ -347,7 +348,8 @@ function CouplePanel({ d, setD }: { d: ThiepDraft; setD: SetD }) {
         type="button"
         onClick={() => {
           if (d.groom.name && !confirm("Thay thông tin đang điền bằng thông tin mẫu?")) return;
-          setD({ ...sampleDraft(d.templateId), photos: d.photos, phone: d.phone, contactName: d.contactName });
+          // Giữ những gì khách đã chọn ngoài phần chữ: ảnh, liên hệ, mẫu video, nhạc
+          setD({ ...sampleDraft(d.templateId), photos: d.photos, phone: d.phone, contactName: d.contactName, slideshow: d.slideshow, slideshowId: d.slideshowId, music: d.music, musicYoutube: d.musicYoutube });
         }}
         className="btn btn-outline min-h-10 w-full text-sm"
       >
@@ -1105,17 +1107,19 @@ function SendPanel({
           <>
             <select value={d.slideshowId} onChange={(e) => set({ slideshowId: e.target.value })} className="input min-h-11" aria-label="Mẫu video">
               <option value="">Để studio chọn giúp</option>
-              {/* Bản nháp cũ chọn một mẫu chỉ khác màu (đã ẩn): vẫn hiện để không mất lựa chọn */}
-              {d.slideshowId && !SLIDE_STYLES_SHOWN.some((s) => s.id === d.slideshowId) && getSlideStyle(d.slideshowId) && (
-                <option value={d.slideshowId}>{getSlideStyle(d.slideshowId)!.code} (đã chọn trước đây)</option>
-              )}
-              {SLIDE_STYLES_SHOWN.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.code} · {s.script.label} · {s.motion.label} · {s.palette.name}
-                </option>
+              {/* Bản nháp cũ chọn mẫu SS-xx của bộ slideshow cũ: vẫn hiện để không mất lựa chọn */}
+              {getSlideStyle(d.slideshowId) && <option value={d.slideshowId}>{getSlideStyle(d.slideshowId)!.code} (mẫu cũ đã chọn)</option>}
+              {(["story", "loop"] as const).map((g) => (
+                <optgroup key={g} label={g === "story" ? "Phim kể chuyện" : "Chiếu lặp buổi lễ"}>
+                  {SLIDE_TEMPLATES.filter((t) => t.group === g).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {t.note}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
-            <a href="/#slideshow" target="_blank" rel="noopener" className="text-sm font-medium underline-offset-4 hover:underline">
+            <a href="/slideshow#mau" target="_blank" rel="noopener" className="text-sm font-medium underline-offset-4 hover:underline">
               Xem các mẫu video ↗
             </a>
           </>

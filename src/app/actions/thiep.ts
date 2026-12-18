@@ -10,6 +10,7 @@ import { settingsError } from "@/lib/orders";
 import { rateLimit } from "@/lib/rateLimit";
 import { getMusicLibrary, getOrderSettings } from "@/lib/settings";
 import { getTemplateWithConfig } from "@/lib/templates";
+import { getSlideTemplate } from "@/lib/slideTemplates";
 import { draftExtras, draftToInvitationData, getSlideStyle, mainDate, normalizeDraft, templateCode } from "@/lib/thiep";
 import { uploadExists } from "@/lib/storage";
 import { ensureVisitorId } from "@/lib/visitor";
@@ -55,7 +56,10 @@ export async function submitThiepAction(json: string): Promise<ThiepSubmitResult
       : d.music === "other"
         ? "Bài khác (xem yêu cầu thêm)"
         : "Studio chọn giúp";
-  const slide = d.slideshow ? getSlideStyle(d.slideshowId) : undefined;
+  // Mẫu video: mẫu của trình slideshow mới, hoặc mã SS-xx của bộ cũ (bản nháp cũ)
+  const newSlide = d.slideshow ? getSlideTemplate(d.slideshowId) : undefined;
+  const oldSlide = d.slideshow && !newSlide ? getSlideStyle(d.slideshowId) : undefined;
+  const slide = newSlide ? { id: newSlide.id, code: newSlide.name } : oldSlide;
   const extras = draftExtras(d, musicLabel, slide?.code ?? "");
 
   const settings = await getOrderSettings();
