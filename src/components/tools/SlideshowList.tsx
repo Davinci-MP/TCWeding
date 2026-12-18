@@ -57,7 +57,10 @@ export function SlideshowList() {
                 <Link href={`/slideshow/thiet-ke?mau=${tpl.id}`} className="group block overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-900/20">
                   <SlideThumb text={DEFAULT_DESIGN.text} opts={{ ...DEFAULT_DESIGN.opts, ...tpl.opts }} photos={photos} captions={SAMPLE_CAPTIONS} tick={tick} width={560} />
                   <span className="block px-4 py-3">
-                    <span className="block font-semibold">{tpl.name}</span>
+                    <span className="block font-semibold">
+                      {tpl.name}
+                      {tpl.tag && <span className="ml-2 rounded-full bg-[#1d1a17] px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-[#f1d58a]">{tpl.tag}</span>}
+                    </span>
                     <span className="block truncate text-sm text-zinc-500">{tpl.note}</span>
                   </span>
                 </Link>

@@ -15,8 +15,10 @@ import {
   LED_PRESETS,
   LED_SIZES,
   LED_THEMES,
+  drawSafeGuide,
   ledLoopMs,
   ledScenes,
+  STAGE_SCENES,
   loadLedFonts,
   PHOTO_LAYOUTS,
   type LedData,
@@ -76,7 +78,7 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
   const needsPhoto = PHOTO_LAYOUTS.includes(opts.layout);
   const usingSample = needsPhoto && !pics.length;
   const loop = ledLoopMs(data, opts, design.seconds * 1000);
-  const sceneCount = opts.mode === "scenes" ? ledScenes(data, opts).length : 0;
+  const sceneCount = opts.mode === "scenes" ? ledScenes(data, opts).length : opts.mode === "stage" ? STAGE_SCENES.length : 0;
   const sig = JSON.stringify(design) + "|" + pics.map((p) => p.url ?? p.id).join(",");
   const savedPhotosSig = saved ? saved.photos.join(",") : "";
   const dirty = !saved || sig !== `${savedSig}|${savedPhotosSig}`;
@@ -147,11 +149,21 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
     let raf = 0;
     let last = performance.now();
     let t = 0;
+    let scene = -1;
+    let since = 0;
     const tick = (now: number) => {
       const L = live.current;
       if (L.playing) t += now - last;
       last = now;
-      drawLed(ctx, canvas.width, canvas.height, t % L.loop, L.data, L.opts, L.loop, L.photos);
+      // Sân khấu chọn tay: chữ hiện lại từ đầu mỗi khi đổi cảnh
+      const manual = L.opts.mode === "stage" && !L.opts.stageAuto;
+      if (manual && L.opts.stageScene !== scene) {
+        scene = L.opts.stageScene ?? 0;
+        since = t;
+      }
+      drawLed(ctx, canvas.width, canvas.height, manual ? t : t % L.loop, L.data, manual ? { ...L.opts, stageSince: since } : L.opts, L.loop, L.photos);
+      // Khung vùng an toàn chỉ hiện trong trình chỉnh sửa
+      drawSafeGuide(ctx, canvas.width, canvas.height, L.opts.safe ?? 0);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -234,7 +246,8 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
       await loadLedFonts(opts.nameFont, `${data.groom} ${data.bride} ${data.message}`);
       const { blob, ext } = await recordCanvas(canvas, {
         durationMs: loop,
-        draw: (t) => drawLed(ctx, canvas.width, canvas.height, t, data, opts, loop, photos),
+        // Sân khấu: video luôn chạy lần lượt 6 cảnh
+        draw: (t) => drawLed(ctx, canvas.width, canvas.height, t, data, opts.mode === "stage" ? { ...opts, stageAuto: true } : opts, loop, photos),
         onProgress: setProgress,
         signal: ac.signal,
       });
@@ -379,6 +392,7 @@ function TemplatesPanel({ design, photos, tick, onPick }: { design: LedDesign; p
               <Thumb data={design.data} opts={{ ...design.opts, ...pr.opts, custom: { ...design.opts.custom, on: false } }} photos={photos} tick={tick} />
               <span className="block px-2.5 pb-2 pt-1.5">
                 <span className="block text-[13px] font-semibold leading-tight">{pr.name}</span>
+                {pr.tag && <span className="mt-0.5 inline-block rounded-full bg-zinc-900 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#f1d58a]">{pr.tag}</span>}
                 {pr.note && <span className="block truncate text-[11px] text-zinc-500">{pr.note}</span>}
               </span>
             </button>
@@ -415,14 +429,37 @@ function ContentPanel({ data, opts, setData, patch }: { data: LedData; opts: Edi
         <div className="grid grid-cols-2 gap-2">
           <Choice active={opts.mode === "static"} onClick={() => patch({ mode: "static" })} title="Tĩnh" note="Tên, ngày, lời nhắn cùng lúc" />
           <Choice active={opts.mode === "scenes"} onClick={() => patch({ mode: "scenes" })} title="Chuyển cảnh" note="Lần lượt từng thông tin" />
+          <div className="col-span-2">
+            <Choice active={opts.mode === "stage"} onClick={() => patch({ mode: "stage" })} title="Sân khấu (LED Stage)" note="6 cảnh theo buổi tiệc, chọn cảnh từ tab điều khiển" />
+          </div>
         </div>
+        {opts.mode === "stage" && (
+          <div className="mt-3 space-y-3 rounded-xl bg-zinc-50 p-3">
+            <p className="text-xs text-zinc-600">Bấm để xem thử từng cảnh. Lúc tiệc, chọn cảnh trên tab điều khiển (hoặc phím 1–6 trên màn chiếu).</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {STAGE_SCENES.map((sc, i) => (
+                <button key={sc.id} type="button" onClick={() => patch({ stageScene: i, stageAuto: false })} aria-pressed={!opts.stageAuto && (opts.stageScene ?? 0) === i} className={`min-h-11 cursor-pointer rounded-lg border px-2 py-1.5 text-left text-[13px] transition ${!opts.stageAuto && (opts.stageScene ?? 0) === i ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white hover:border-zinc-400"}`}>
+                  <span className="font-semibold">{i + 1}. {sc.name}</span>
+                  <span className={`block text-[11px] leading-tight ${!opts.stageAuto && (opts.stageScene ?? 0) === i ? "text-white/70" : "text-zinc-500"}`}>{sc.note}</span>
+                </button>
+              ))}
+            </div>
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm">
+              <span>
+                <span className="block font-medium">Tự chạy lần lượt</span>
+                <span className="block text-xs text-zinc-500">Không cần người bấm; video tải về luôn chạy lần lượt</span>
+              </span>
+              <input type="checkbox" className="h-5 w-5 accent-zinc-900" checked={!!opts.stageAuto} onChange={(e) => patch({ stageAuto: e.target.checked })} />
+            </label>
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           <Toggle on disabled label="Tên đôi" />
           <Toggle on={show.date} label="Ngày cưới" onClick={() => patch({ show: { ...show, date: !show.date } })} />
           <Toggle on={show.family} label="Gia đình" onClick={() => patch({ show: { ...show, family: !show.family } })} />
           <Toggle on={show.message} label="Lời nhắn" onClick={() => patch({ show: { ...show, message: !show.message } })} />
         </div>
-        {opts.mode === "scenes" && (
+        {(opts.mode === "scenes" || (opts.mode === "stage" && opts.stageAuto)) && (
           <div className="mt-4">
             <Slider label="Thời lượng mỗi cảnh" min={5} max={15} step={1} value={opts.sceneSec} onChange={(v) => patch({ sceneSec: v })} format={(v) => `${v} giây`} />
           </div>
@@ -698,6 +735,20 @@ function ScreenPanel(props: {
   return (
     <>
       <PresentLinkGroup saved={!!saved} dirty={props.dirty} saving={props.saving} onSave={props.onSave} onShare={props.onShare} what="màn hình" />
+
+      {design.opts.mode === "stage" && saved && (
+        <Group title="Tab điều khiển sân khấu">
+          <p className="text-sm text-zinc-600">Mở link trình chiếu trên màn LED, rồi mở tab điều khiển trên cùng trình duyệt, cùng máy (cửa sổ khác hoặc màn hình laptop) để đổi cảnh tức thì.</p>
+          <a href={`/chieu/${saved.slug}/dieu-khien`} target="_blank" rel="noopener" className="btn btn-outline min-h-11 w-full">
+            Mở tab điều khiển
+          </a>
+        </Group>
+      )}
+
+      <Group title="Vùng an toàn">
+        <Slider label="Lề an toàn mỗi cạnh" min={0} max={0.15} step={0.01} value={design.opts.safe ?? 0} onChange={(v) => patchDesign({ opts: { ...design.opts, safe: v } })} format={(v) => (v ? `${Math.round(v * 100)}%` : "Không")} />
+        <p className="text-xs text-zinc-500">Màn LED bị che mép hoặc cắt viền: tăng lề để chữ và ảnh nằm gọn bên trong. Khung đỏ chỉ hiện ở đây, không có trên màn chiếu và video.</p>
+      </Group>
 
       <Group title="Khổ màn hình">
         <div className="grid grid-cols-1 gap-2">

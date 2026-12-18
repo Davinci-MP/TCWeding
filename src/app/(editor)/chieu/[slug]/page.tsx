@@ -30,7 +30,7 @@ export default async function PresentPage({ params }: { params: Promise<{ slug: 
   if (!f) notFound();
   if (f.kind === "led") {
     await db.ledScreen.update({ where: { slug }, data: { views: { increment: 1 } } }).catch(() => null);
-    return <LedPlayer state={f.item.state} photos={f.item.photos} />;
+    return <LedPlayer state={f.item.state} photos={f.item.photos} slug={slug} />;
   }
   await db.slideshow.update({ where: { slug }, data: { views: { increment: 1 } } }).catch(() => null);
   const library = (await getMusicLibrary()).map(({ id, name, url }) => ({ id, name, url }));

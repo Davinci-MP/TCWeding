@@ -443,7 +443,10 @@ function TemplatesPanel({ design, photos, captions, tick, onPick }: { design: Sl
                   >
                     <SlideThumb text={design.text} opts={{ ...design.opts, ...tpl.opts }} photos={photos} captions={captions} tick={tick} width={360} />
                     <span className="block px-2.5 pb-2 pt-1.5">
-                      <span className="block text-[13px] font-semibold leading-tight">{tpl.name}</span>
+                      <span className="block text-[13px] font-semibold leading-tight">
+                        {tpl.name}
+                        {tpl.tag && <span className="ml-1.5 rounded-full bg-[#1d1a17] px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-[0.12em] text-[#f1d58a]">{tpl.tag}</span>}
+                      </span>
                       <span className="block truncate text-[11px] text-zinc-500">{tpl.note}</span>
                     </span>
                   </button>

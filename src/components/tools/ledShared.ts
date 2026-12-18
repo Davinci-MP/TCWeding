@@ -27,9 +27,12 @@ export type EditorOpts = LedOptions & { preset?: string };
 /** Toàn bộ thiết kế (trừ ảnh): lưu nháp trên máy và lưu lên server cùng một dạng. */
 export type LedDesign = { data: LedData; opts: EditorOpts; ratio: LedRatio; customSize: { w: number; h: number }; seconds: number };
 
+/** Mẫu mở sẵn khi vào trình chỉnh sửa (không phụ thuộc thứ tự danh sách mẫu). */
+const START_PRESET = LED_PRESETS.find((p) => p.id === "tinh-tu") ?? LED_PRESETS[0];
+
 export const DEFAULT_DESIGN: LedDesign = {
   data: DEFAULT_DATA,
-  opts: { ...DEFAULT_OPTIONS, ...LED_PRESETS[0].opts, preset: LED_PRESETS[0].id },
+  opts: { ...DEFAULT_OPTIONS, ...START_PRESET.opts, preset: START_PRESET.id },
   ratio: "16:9",
   customSize: { w: 3840, h: 1080 },
   seconds: 30,
