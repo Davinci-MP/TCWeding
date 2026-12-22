@@ -165,6 +165,36 @@ html {
   animation: seal-pulse 2.4s ease-out infinite;
 }
 /* ---- Hiệu ứng mở đầu của các mẫu mới ---- */
+/* Signature: chuyển động nhỏ của các màn mở và đầu thiệp (chỉ transform / opacity) */
+@keyframes tpl-sig-ring {
+  from { transform: scale(0.8); opacity: 0.9; }
+  to { transform: scale(1.45); opacity: 0; }
+}
+@keyframes tpl-sig-shake {
+  0%, 55%, 100% { transform: rotate(0); }
+  60%, 72%, 84% { transform: rotate(-12deg); }
+  66%, 78%, 90% { transform: rotate(12deg); }
+}
+@keyframes tpl-sig-sway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+@keyframes tpl-sig-ripple {
+  from { opacity: 0.25; transform: scaleX(0.85); }
+  to { opacity: 0.6; transform: scaleX(1.1); }
+}
+@keyframes tpl-sig-nudge {
+  0%, 70%, 100% { transform: translateY(0); }
+  82% { transform: translateY(9px); }
+}
+.tpl-sig-ring { animation: tpl-sig-ring 1.8s ease-out infinite; }
+.tpl-sig-shake { animation: tpl-sig-shake 1.6s ease-in-out infinite; }
+.tpl-sig-sway { animation: tpl-sig-sway 6s ease-in-out infinite alternate; transform-origin: 50% -30%; }
+.tpl-sig-ripple { animation: tpl-sig-ripple 5s ease-in-out infinite alternate; }
+.tpl-sig-nudge { animation: tpl-sig-nudge 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .tpl-sig-ring, .tpl-sig-shake, .tpl-sig-sway, .tpl-sig-ripple, .tpl-sig-nudge { animation: none; }
+}
 /* Signature · Dấu Sáp Hẹn Ước: hai nửa dấu sáp tách ra rồi rơi */
 @keyframes tpl-sig-crack-l {
   to {

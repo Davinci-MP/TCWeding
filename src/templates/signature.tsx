@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Signature Series: 4 mẫu thiệp phá cách, mỗi mẫu một phần đầu thiệp và một kiểu mở thiệp riêng.
+ * Signature Series: 10 mẫu thiệp phá cách, mỗi mẫu một phần đầu thiệp và một kiểu mở thiệp riêng.
+ * File này: 4 mẫu đầu và khung màn mở chung (SignatureGate). 6 mẫu còn lại ở signature2.tsx.
  *  - pass    (Chuyến Bay Chung Đôi): thẻ lên tàu, mở bằng cách xé cuống vé
  *  - reveal  (Dấu Sáp Hẹn Ước):      bẻ dấu sáp, cào lớp nhũ để lộ ngày cưới
  *  - gazette (Báo Tin Vui):          trang nhất báo giấy, mở tờ báo gấp đôi
@@ -12,20 +13,12 @@
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { InvitationData } from "@/lib/invitation";
-import { lunarText } from "@/lib/lunar";
 import { isImmersive, useMode } from "./motion";
 import { F, formatDate, Img } from "./parts";
-import type { TemplateDef } from "./registry";
+import { BlocGate, CallGate, ClapGate, LampGate, LightsGate, PieceGate } from "./signature2";
+import { Cue, d, H, lunarOf, mainEvent, names, placeOf, type SigProps as Props } from "./signatureShared";
 
-type Props = { tpl: TemplateDef; data: InvitationData; guestName?: string };
-export type GateKind = "ticket" | "wax" | "press" | "develop";
-
-const H = "min-h-[var(--hero-h,100svh)]";
-const d = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
-
-/* ---------------- Dữ liệu dùng chung ---------------- */
-
-const names = (data: InvitationData) => [data.groom.name || "Chú rể", data.bride.name || "Cô dâu"] as const;
+export type GateKind = "ticket" | "wax" | "press" | "develop" | "tear" | "call" | "lights" | "piece" | "lamp" | "clap";
 
 /** Bỏ dấu tiếng Việt (mã sân bay, mã vạch). */
 const plain = (s: string) =>
@@ -42,20 +35,6 @@ function code3(s: string) {
   return raw.padEnd(3, "X").slice(0, 3);
 }
 
-/** Tỉnh / thành cuối địa chỉ: "Phường Hưng Bình, TP Vinh, Nghệ An" → "Nghệ An". */
-const placeOf = (address: string) => address.split(",").map((x) => x.trim()).filter(Boolean).pop() ?? "";
-
-/** Lễ chính: lễ trùng ngày cưới, không thì lễ đầu tiên có địa điểm. */
-function mainEvent(data: InvitationData) {
-  const day = data.weddingDate.slice(0, 10);
-  return data.events.find((e) => day && e.date.startsWith(day) && e.venue) ?? data.events.find((e) => e.venue) ?? data.events[0];
-}
-
-function lunarOf(data: InvitationData) {
-  const ev = mainEvent(data);
-  return ev?.lunarDate || lunarText(data.weddingDate.slice(0, 10));
-}
-
 /** Máy yếu hoặc người dùng muốn ít chuyển động: dùng màn mở gọn. */
 export function useLiteMotion() {
   const [lite, setLite] = useState(false);
@@ -67,14 +46,6 @@ export function useLiteMotion() {
     setLite(forced || reduce || !!n.connection?.saveData || (n.hardwareConcurrency ?? 8) <= 2 || (n.deviceMemory ?? 8) <= 2);
   }, []);
   return lite;
-}
-
-function Cue({ light = false }: { light?: boolean }) {
-  return (
-    <p className={`tpl-rise text-[10px] uppercase tracking-[0.4em] ${light ? "text-white/70" : "opacity-60"}`} style={d(1600)} aria-hidden>
-      Cuộn xuống
-    </p>
-  );
 }
 
 /** Mã vạch trang trí, sinh từ tên (cùng tên luôn ra cùng mã). */
@@ -538,7 +509,7 @@ export function SignatureGate({ kind, data, guestName, onOpen }: { kind: GateKin
   const date = formatDate(data.weddingDate);
   const opening = phase === "opening";
   // Màn mở mờ đi sau khi hiệu ứng riêng của từng mẫu chạy gần xong
-  const fadeDelay = lite ? 0 : { ticket: 600, wax: 850, press: 800, develop: 1800 }[kind];
+  const fadeDelay = lite ? 0 : { ticket: 600, wax: 850, press: 800, develop: 1800, tear: 250, call: 350, lights: 900, piece: 900, lamp: 900, clap: 500 }[kind];
 
   return (
     <div
@@ -555,6 +526,18 @@ export function SignatureGate({ kind, data, guestName, onOpen }: { kind: GateKin
         <WaxGate data={data} opening={opening} guestName={guestName} onOpen={() => open(1300)} />
       ) : kind === "press" ? (
         <PressGate g={g} b={b} date={date} opening={opening} onOpen={() => open(1200)} />
+      ) : kind === "tear" ? (
+        <BlocGate data={data} opening={opening} onOpen={() => open(850)} />
+      ) : kind === "call" ? (
+        <CallGate data={data} guestName={guestName} opening={opening} onOpen={() => open(950)} />
+      ) : kind === "lights" ? (
+        <LightsGate data={data} opening={opening} onOpen={() => open(1500)} />
+      ) : kind === "piece" ? (
+        <PieceGate data={data} opening={opening} onOpen={() => open(1500)} />
+      ) : kind === "lamp" ? (
+        <LampGate data={data} opening={opening} onOpen={() => open(1500)} />
+      ) : kind === "clap" ? (
+        <ClapGate data={data} opening={opening} onOpen={() => open(1100)} />
       ) : (
         <DevelopGate data={data} g={g} b={b} opening={opening} onOpen={() => open(2400)} />
       )}

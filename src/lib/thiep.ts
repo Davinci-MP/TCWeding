@@ -453,7 +453,9 @@ const code = (n: number) => `SS-${String(n).padStart(2, "0")}`;
  * 2. Thêm mỗi bảng màu × 4 kiểu khung hình mới (Phóng chậm, Polaroid, Chia đôi, Cuộn phim).
  * Chỉ thêm vào cuối để mã SS-xx khách đã chọn không đổi.
  */
-const fromTemplates: SlideStyle[] = TEMPLATES.map((t, i) => {
+// Bộ SS-xx đã ngừng: chốt theo 108 mẫu thiệp lúc đó, để thêm mẫu thiệp mới không làm lệch mã của đơn cũ
+const SS_TEMPLATES = TEMPLATES.slice(0, 108);
+const fromTemplates: SlideStyle[] = SS_TEMPLATES.map((t, i) => {
   const old = i < OLD_STYLES;
   return {
     id: code(i + 1).toLowerCase(),
@@ -467,7 +469,7 @@ const fromTemplates: SlideStyle[] = TEMPLATES.map((t, i) => {
 const NEW_MOTIONS = SLIDE_MOTIONS.slice(OLD_MOTIONS);
 const fromPalettes: SlideStyle[] = ALL_PALETTES.flatMap((p, pi) =>
   NEW_MOTIONS.map((m, mi) => {
-    const n = TEMPLATES.length + pi * NEW_MOTIONS.length + mi + 1;
+    const n = SS_TEMPLATES.length + pi * NEW_MOTIONS.length + mi + 1;
     return {
       id: code(n).toLowerCase(),
       code: code(n),
