@@ -42,7 +42,13 @@ export type HeroVariant =
   | "pass"
   | "reveal"
   | "gazette"
-  | "desk";
+  | "desk"
+  | "bloc"
+  | "chat"
+  | "lantern"
+  | "puzzle"
+  | "museum"
+  | "slate";
 export type Ornament = "line" | "songhy" | "none" | "leaf" | "star" | "heart" | "lotus" | "wave" | "deco" | "blossom" | "laurel" | "sprig" | "enso";
 
 /** Hệ bố cục cho các mục bên trong thiệp — làm các mẫu khác nhau ở cả phần thân. */
@@ -850,7 +856,7 @@ const LATE: TemplateDef[] = [
 ];
 
 /**
- * Signature Series: 4 mẫu phá cách, mỗi mẫu một phần đầu thiệp và màn mở thiệp tương tác riêng.
+ * Signature Series: 10 mẫu phá cách, mỗi mẫu một phần đầu thiệp và màn mở thiệp tương tác riêng.
  * Phần thân thiệp dùng lại các hệ bố cục có sẵn, nên mọi dữ liệu thiệp đều tương thích. Nối vào CUỐI (TC-109…).
  */
 const SIGNATURE: TemplateDef[] = [
@@ -925,6 +931,114 @@ const SIGNATURE: TemplateDef[] = [
     frame: "polaroid",
     demoCover: "coupleField",
     layout: "journal",
+  },
+  {
+    id: "sig-bloc",
+    name: "Lịch Bloc",
+    description: "Cuốn lịch bloc treo tường quen thuộc của mọi nhà: xé từng tờ đếm tới đúng ngày cưới, có đủ thứ, giờ và ngày âm.",
+    category: "Truyền thống",
+    premium: false,
+    series: "signature",
+    gate: "tear",
+    interaction: "Xé lịch",
+    hero: "bloc",
+    ornament: "none",
+    fonts: { heading: "'Yeseva One', serif", body: "'Be Vietnam Pro', sans-serif", script: "'Charm', cursive" },
+    colors: { bg: "#f5efe2", surface: "#fffdf7", text: "#2a211b", muted: "#6d6054", primary: "#b8182b", accent: "#ecdcbf", onPrimary: "#ffffff", heroBg: "#2f5d56", heroText: "#f6f1e4" },
+    effect: "none",
+    frame: "rect",
+    demoCover: "coupleLaugh",
+    layout: "heritage",
+  },
+  {
+    id: "sig-call",
+    name: "Cuộc Gọi Hạnh Phúc",
+    description: "Cô dâu chú rể gọi điện mời cưới: nghe máy rồi đọc đoạn tin nhắn có ảnh, ngày giờ, địa điểm và nút trả lời tham dự.",
+    category: "Hiện đại",
+    premium: false,
+    series: "signature",
+    gate: "call",
+    interaction: "Nghe máy",
+    hero: "chat",
+    ornament: "none",
+    fonts: { heading: "'Bricolage Grotesque', sans-serif", body: "'Be Vietnam Pro', sans-serif", script: "'Dancing Script', cursive" },
+    colors: { bg: "#f2f5f1", surface: "#ffffff", text: "#17241f", muted: "#56665f", primary: "#1b7a55", accent: "#d5e8dc", onPrimary: "#ffffff", heroBg: "#dfe9e1", heroText: "#17241f" },
+    effect: "none",
+    frame: "rounded",
+    demoCover: "coupleClose",
+    layout: "modern",
+  },
+  {
+    id: "sig-lantern",
+    name: "Phố Đèn Lồng",
+    description: "Đêm phố cổ bên sông: những chiếc đèn lồng lụa soi bóng nước. Thắp sáng từng chiếc đèn để mở thiệp.",
+    category: "Truyền thống",
+    premium: false,
+    series: "signature",
+    gate: "lights",
+    interaction: "Thắp đèn",
+    hero: "lantern",
+    ornament: "lotus",
+    fonts: { heading: "'Prata', serif", body: "'Mulish', sans-serif", script: "'Alex Brush', cursive" },
+    colors: { bg: "#fbf3e6", surface: "#fffaf0", text: "#33201a", muted: "#7a6053", primary: "#b5442a", accent: "#f3d9a8", onPrimary: "#ffffff", heroBg: "#16142b", heroText: "#fdeccb" },
+    effect: "none",
+    frame: "arch",
+    demoCover: "coupleSunset",
+    layout: "romantic",
+  },
+  {
+    id: "sig-puzzle",
+    name: "Mảnh Ghép Cuối",
+    description: "Tấm ảnh cưới còn thiếu đúng một mảnh. Đặt mảnh ghép cuối cùng vào chỗ để hoàn thành bức tranh hai người.",
+    category: "Hiện đại",
+    premium: false,
+    series: "signature",
+    gate: "piece",
+    interaction: "Ghép mảnh cuối",
+    hero: "puzzle",
+    ornament: "none",
+    fonts: { heading: "'Unbounded', sans-serif", body: "'Quicksand', sans-serif", script: "'Dancing Script', cursive" },
+    colors: { bg: "#f4f1ff", surface: "#ffffff", text: "#251f47", muted: "#665f86", primary: "#5b46c9", accent: "#ffd36e", onPrimary: "#ffffff", heroBg: "#ffcf5c", heroText: "#251f47" },
+    effect: "none",
+    frame: "rounded",
+    demoCover: "coupleField",
+    layout: "journal",
+  },
+  {
+    id: "sig-museum",
+    name: "Phòng Tranh",
+    description: "Một buổi khai mạc triển lãm chỉ có một tác phẩm: hai bạn. Kéo dây bật đèn rọi để xem tranh và biển chú thích.",
+    category: "Sang trọng",
+    premium: false,
+    series: "signature",
+    gate: "lamp",
+    interaction: "Kéo dây bật đèn",
+    hero: "museum",
+    ornament: "line",
+    fonts: { heading: "'Fraunces', serif", body: "'Mulish', sans-serif", script: "'Allura', cursive" },
+    colors: { bg: "#f1f0ec", surface: "#ffffff", text: "#1f2623", muted: "#646c67", primary: "#3f5b4d", accent: "#d9d3c2", onPrimary: "#ffffff", heroBg: "#34493f", heroText: "#f3f1e9" },
+    effect: "none",
+    frame: "rect",
+    demoCover: "coupleVeilKiss",
+    layout: "zen",
+  },
+  {
+    id: "sig-slate",
+    name: "Cảnh Một",
+    description: "Bảng clapper trên phim trường: cảnh 01, đúp duy nhất, đạo diễn là hai gia đình. Đập clapper để bắt đầu bộ phim.",
+    category: "Hiện đại",
+    premium: false,
+    series: "signature",
+    gate: "clap",
+    interaction: "Đập clapper",
+    hero: "slate",
+    ornament: "none",
+    fonts: { heading: "'Space Grotesk', sans-serif", body: "'Be Vietnam Pro', sans-serif", script: "'Charm', cursive" },
+    colors: { bg: "#f3f2ee", surface: "#ffffff", text: "#1a1b1d", muted: "#63656a", primary: "#1a1b1d", accent: "#f2c230", onPrimary: "#ffffff", heroBg: "#1a1b1d", heroText: "#f4f3ee" },
+    effect: "none",
+    frame: "rect",
+    demoCover: "coupleBeach",
+    layout: "luxe",
   },
 ];
 

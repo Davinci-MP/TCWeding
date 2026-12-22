@@ -7,6 +7,7 @@ import { Icon } from "./icons";
 import { F, formatDate, Img, LotusShape, OrnamentMark } from "./parts";
 import { PearlHero } from "./heroes-pearl";
 import { DeskHero, GazetteHero, PassHero, RevealHero } from "./signature";
+import { BlocHero, ChatHero, LanternHero, MuseumHero, PuzzleHero, SlateHero } from "./signature2";
 import { BlossomHero, CinemaHero, MagazineHero, WatercolorHero } from "./heroes-new";
 import { BentoHero, BoardingHero, CrestHero, EnvelopeHero, GeoHero, HerbariumHero, InkHero, MarbleHero, MoonHero, OffsetHero, ScrapbookHero, TriptychHero, TypeHero, VelvetHero, VinylHero } from "./heroes-more";
 
@@ -85,6 +86,12 @@ export function Hero(props: Props) {
     reveal: RevealHero,
     gazette: GazetteHero,
     desk: DeskHero,
+    bloc: BlocHero,
+    chat: ChatHero,
+    lantern: LanternHero,
+    puzzle: PuzzleHero,
+    museum: MuseumHero,
+    slate: SlateHero,
   };
   const C = map[props.tpl.hero] ?? ArchWindowHero;
   return <C {...props} />;
