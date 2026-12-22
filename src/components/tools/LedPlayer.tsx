@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { googleFontsUrl } from "@/lib/fonts";
 import { toggleFullscreen, useIdle, useWakeLock } from "./editorUi";
-import { drawLed, LED_FONTS, ledLoopMs, loadLedFonts, STAGE_SCENES } from "./ledScenes";
+import { drawLed, LED_FONTS, ledLoopMs, loadLedFonts, stageScenes } from "./ledScenes";
 import { loadPhotoUrl, normalizeDesign, sizeOf, type LedDesign } from "./ledShared";
 import { openStageChannel, stageKey, type StageState } from "./ledStage";
 
@@ -20,6 +20,7 @@ export function LedPlayer({ state, photos: urls, slug }: { state: unknown; photo
   const design = normalizeDesign(state as Partial<LedDesign>);
   const { w, h } = sizeOf(design);
   const stage = design.opts.mode === "stage";
+  const scenes = stageScenes(design.opts);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [photos, setPhotos] = useState<HTMLCanvasElement[]>([]);
   const [ready, setReady] = useState(false);
@@ -34,7 +35,7 @@ export function LedPlayer({ state, photos: urls, slug }: { state: unknown; photo
   useEffect(() => {
     let alive = true;
     Promise.all([
-      loadLedFonts(design.opts.nameFont, `${design.data.groom} ${design.data.bride} ${design.data.message}`),
+      loadLedFonts(design.opts.nameFont, `${design.data.groom} ${design.data.bride} ${design.data.message} ${scenes.map((x) => `${x.title ?? ""} ${x.msg ?? ""} ${x.sub ?? ""}`).join(" ")}`),
       Promise.all(urls.map((u) => loadPhotoUrl(u).catch(() => null))).then((l) => alive && setPhotos(l.filter((x): x is HTMLCanvasElement => !!x))),
     ]).then(() => alive && setReady(true));
     return () => {
@@ -87,7 +88,7 @@ export function LedPlayer({ state, photos: urls, slug }: { state: unknown; photo
     // Nhịp 2 giây: tab điều khiển biết màn chiếu vẫn đang mở
     const beat = setInterval(() => ch.post({ type: "state", state: { scene: stRef.current.scene, auto: stRef.current.auto, blackout: stRef.current.blackout } }), 2000);
     const onKey = (e: KeyboardEvent) => {
-      const p = stageKey(e, stRef.current, STAGE_SCENES.length);
+      const p = stageKey(e, stRef.current, scenes.length);
       if (p) {
         e.preventDefault();
         apply(p);
@@ -111,7 +112,7 @@ export function LedPlayer({ state, photos: urls, slug }: { state: unknown; photo
         {stage && (
           <>
             <span className="rounded-full bg-black/60 px-3 py-2 text-xs text-white/80" aria-live="polite">
-              {st.blackout ? "Đang tắt màn" : st.auto ? "Tự chạy" : `Cảnh ${st.scene + 1}: ${STAGE_SCENES[st.scene]?.name}`} · phím 1–6
+              {st.blackout ? "Đang tắt màn" : st.auto ? "Tự chạy" : `Cảnh ${st.scene + 1}: ${scenes[st.scene]?.name}`} · phím 1–6
             </span>
             <a href={`/chieu/${slug}/dieu-khien`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-full bg-white/15 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/25">
               Tab điều khiển

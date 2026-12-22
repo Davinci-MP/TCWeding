@@ -9,15 +9,20 @@
  * Phần tĩnh (hàng nghìn ngôi sao) vẽ sẵn một lần vào canvas phụ; mỗi khung hình chỉ vẽ phần chuyển động.
  */
 
-export type LedBackdrop = "plain" | "starfall" | "galaxy" | "nightsky" | "meteor" | "silk";
+export type LedBackdrop = "plain" | "starfall" | "galaxy" | "nightsky" | "meteor" | "silk" | "lotus" | "beams" | "lanterns" | "garden";
 
-export const LED_BACKDROPS: Record<LedBackdrop, { name: string; note: string; dark: boolean }> = {
+/** floor: phần chân màn có hình vẽ (mặt nước, mái phố, khán giả), chữ dời lên để không đè vào. */
+export const LED_BACKDROPS: Record<LedBackdrop, { name: string; note: string; dark: boolean; floor?: number }> = {
   plain: { name: "Màu trơn", note: "Nền màu theo bảng màu, kèm hiệu ứng hạt", dark: false },
   starfall: { name: "Sao rơi", note: "Trần và thảm sao lấp lánh, sao rơi nhẹ", dark: true },
   galaxy: { name: "Ngân hà", note: "Dải ngân hà vắt chéo, sao trôi theo chiều sâu", dark: true },
   nightsky: { name: "Trời sao", note: "Trời đêm dày sao, viền kim tuyến, sao băng", dark: true },
   meteor: { name: "Sao băng", note: "Sao băng rơi xuống đĩa ngân hà phát sáng", dark: true },
   silk: { name: "Lụa satin", note: "Lụa gợn sóng, bóng như satin thật", dark: false },
+  lotus: { name: "Đầm sen", note: "Trăng rằm, núi xa, sen nở trên mặt nước", dark: true, floor: 0.2 },
+  beams: { name: "Đèn sân khấu", note: "Đèn quét, quả cầu gương, khán giả", dark: true, floor: 0.08 },
+  lanterns: { name: "Phố đèn lồng", note: "Phố cổ bên sông, đèn trời bay lên", dark: true, floor: 0.2 },
+  garden: { name: "Lễ đường hoa", note: "Vòm hoa, tia nắng, cánh hoa rơi", dark: false },
 };
 
 export type Tone = {
@@ -29,33 +34,43 @@ export type Tone = {
   glow: string;
   /** Ba màu của lụa: chỗ tối, màu chính, chỗ bóng. */
   silk: [string, string, string];
+  /** Màu gốc của bảng màu, dùng cho các nền sân khấu. */
+  bg: [string, string];
+  accent: string;
+  particle: string;
+  light: boolean;
 };
 
-type Clock = { P: number; L: number; t: number };
-const TAU = Math.PI * 2;
-const fract = (x: number) => x - Math.floor(x);
-const cycles = (c: Clock, hz: number) => Math.max(1, Math.round(hz * c.L));
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+export type BackdropClock = { P: number; L: number; t: number };
+export const TAU = Math.PI * 2;
+export const fract = (x: number) => x - Math.floor(x);
+export const cycles = (c: BackdropClock, hz: number) => Math.max(1, Math.round(hz * c.L));
+export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 function rgb(hex: string): [number, number, number] {
   const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
-const rgba = (hex: string, a: number) => `rgba(${rgb(hex).join(",")},${a})`;
+export const rgba = (hex: string, a: number) => `rgba(${rgb(hex).join(",")},${a})`;
+export function mixHex(a: string, b: string, t: number) {
+  const x = rgb(a);
+  const y = rgb(b);
+  return `#${x.map((v, i) => Math.round(Math.min(255, Math.max(0, v + (y[i] - v) * t))).toString(16).padStart(2, "0")).join("")}`;
+}
 
-function rng(seed: number) {
+export function rng(seed: number) {
   return () => {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   };
 }
 /** Phân phối chuẩn xấp xỉ (tổng 3 số ngẫu nhiên). */
-const gauss = (r: () => number) => (r() + r() + r() - 1.5) / 1.5;
+export const gauss = (r: () => number) => (r() + r() + r() - 1.5) / 1.5;
 
 /* ---------------- Lớp tĩnh vẽ sẵn ---------------- */
 
 const layers = new Map<string, HTMLCanvasElement>();
-function layer(key: string, W: number, H: number, paint: (g: CanvasRenderingContext2D) => void) {
+export function layer(key: string, W: number, H: number, paint: (g: CanvasRenderingContext2D) => void) {
   const k = `${key}|${W}x${H}`;
   let cv = layers.get(k);
   if (!cv) {
@@ -69,7 +84,7 @@ function layer(key: string, W: number, H: number, paint: (g: CanvasRenderingCont
   return cv;
 }
 
-function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+export function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   if (r < 0.9) g.fillRect(x - r, y - r, r * 2, r * 2);
   else {
     g.beginPath();
@@ -79,7 +94,7 @@ function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
 }
 
 /** Ngôi sao sáng có quầng và tia chữ thập mảnh. */
-function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, a: number) {
+export function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, a: number) {
   if (a <= 0.02) return;
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
   g.addColorStop(0, rgba(color, a));
@@ -101,7 +116,7 @@ function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
 
 type Star = { x: number; y: number; r: number; ph: number; hz: number };
 const starSets = new Map<string, Star[]>();
-function stars(key: string, n: number, make: (r: () => number) => Omit<Star, "ph" | "hz">) {
+export function stars(key: string, n: number, make: (r: () => number) => Omit<Star, "ph" | "hz">) {
   const k = `${key}-${n}`;
   let s = starSets.get(k);
   if (!s) {
@@ -114,7 +129,7 @@ function stars(key: string, n: number, make: (r: () => number) => Omit<Star, "ph
 
 /* ---------------- Sao rơi ---------------- */
 
-function drawStarfall(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, t: Tone, density: number, speed: number) {
+function drawStarfall(ctx: CanvasRenderingContext2D, W: number, H: number, c: BackdropClock, t: Tone, density: number, speed: number) {
   const u = Math.min(W, H) / 1080;
   const ceil = H * 0.2;
   const floor = H * 0.84;
@@ -286,7 +301,7 @@ function galaxyTexture(W: number, H: number, t: Tone, density: number, key: stri
   });
 }
 
-function drawGalaxy(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, t: Tone, density: number, speed: number) {
+function drawGalaxy(ctx: CanvasRenderingContext2D, W: number, H: number, c: BackdropClock, t: Tone, density: number, speed: number) {
   // Kết cấu lớn hơn khung 12% để trôi chậm qua lại mà không lộ mép
   const S = 1.12;
   const tex = galaxyTexture(Math.round(W * S), Math.round(H * S), t, density, "g");
@@ -337,7 +352,7 @@ function shootingStar(ctx: CanvasRenderingContext2D, W: number, H: number, p: nu
 }
 const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
-function drawNightsky(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, t: Tone, density: number, speed: number) {
+function drawNightsky(ctx: CanvasRenderingContext2D, W: number, H: number, c: BackdropClock, t: Tone, density: number, speed: number) {
   const u = Math.min(W, H) / 1080;
   const base = layer(`night|${t.sky}|${t.star}|${density}`, W, H, (g) => {
     const bg = g.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, Math.hypot(W, H) * 0.6);
@@ -389,7 +404,7 @@ function drawNightsky(ctx: CanvasRenderingContext2D, W: number, H: number, c: Cl
 
 /* ---------------- Sao băng & đĩa ngân hà ---------------- */
 
-function drawMeteor(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, t: Tone, density: number, speed: number) {
+function drawMeteor(ctx: CanvasRenderingContext2D, W: number, H: number, c: BackdropClock, t: Tone, density: number, speed: number) {
   const u = Math.min(W, H) / 1080;
   const cx = W / 2;
   const cy = H * 0.94;
@@ -466,7 +481,7 @@ function drawMeteor(ctx: CanvasRenderingContext2D, W: number, H: number, c: Cloc
 /* ---------------- Lụa satin ---------------- */
 
 let silkCanvas: HTMLCanvasElement | null = null;
-function drawSilk(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, t: Tone, speed: number) {
+function drawSilk(ctx: CanvasRenderingContext2D, W: number, H: number, c: BackdropClock, t: Tone, speed: number) {
   // Tính bề mặt lụa ở độ phân giải thấp rồi phóng lên (lụa mềm nên không cần chi tiết nhỏ)
   const gw = 220;
   const gh = Math.max(40, Math.round((gw * H) / W));
@@ -519,7 +534,7 @@ function drawSilk(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock,
 
 /* ---------------- Vào ---------------- */
 
-export function drawBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number, c: Clock, kind: LedBackdrop, tone: Tone, density: number, speed: number) {
+export function drawBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number, c: BackdropClock, kind: LedBackdrop, tone: Tone, density: number, speed: number) {
   const d = Math.min(2, Math.max(0.3, density));
   const s = Math.min(2.5, Math.max(0.3, speed));
   if (kind === "starfall") drawStarfall(ctx, W, H, c, tone, d, s);

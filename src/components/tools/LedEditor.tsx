@@ -18,7 +18,8 @@ import {
   drawSafeGuide,
   ledLoopMs,
   ledScenes,
-  STAGE_SCENES,
+  stageScenes,
+  STAGE_SETS,
   loadLedFonts,
   PHOTO_LAYOUTS,
   type LedData,
@@ -30,8 +31,10 @@ import {
   type LedPhoto,
   type LedRatio,
   type LedThemeId,
+  type StageSetId,
 } from "./ledScenes";
 import { Choice, chip, EditorFrame, Field, FullIcon, Group, PlayButton, PresentLinkGroup, ProgressBar, ShareDialog, Slider, Toggle, type EditorPanel } from "./editorUi";
+import { matchTag, TagFilter } from "./TagFilter";
 import { DEFAULT_DESIGN, EYEBROWS, loadPhoto, loadPhotoUrl, MAX_PHOTOS, normalizeDesign, SAMPLE_PHOTOS, sizeOf, thumbOf, type EditorOpts, type LedDesign } from "./ledShared";
 
 const FONTS_HREF = googleFontsUrl(Object.values(LED_FONTS).map((f) => f.family));
@@ -78,7 +81,7 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
   const needsPhoto = PHOTO_LAYOUTS.includes(opts.layout);
   const usingSample = needsPhoto && !pics.length;
   const loop = ledLoopMs(data, opts, design.seconds * 1000);
-  const sceneCount = opts.mode === "scenes" ? ledScenes(data, opts).length : opts.mode === "stage" ? STAGE_SCENES.length : 0;
+  const sceneCount = opts.mode === "scenes" ? ledScenes(data, opts).length : opts.mode === "stage" ? stageScenes(opts).length : 0;
   const sig = JSON.stringify(design) + "|" + pics.map((p) => p.url ?? p.id).join(",");
   const savedPhotosSig = saved ? saved.photos.join(",") : "";
   const dirty = !saved || sig !== `${savedSig}|${savedPhotosSig}`;
@@ -149,7 +152,7 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
     let raf = 0;
     let last = performance.now();
     let t = 0;
-    let scene = -1;
+    let scene = "";
     let since = 0;
     const tick = (now: number) => {
       const L = live.current;
@@ -157,8 +160,9 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
       last = now;
       // Sân khấu chọn tay: chữ hiện lại từ đầu mỗi khi đổi cảnh
       const manual = L.opts.mode === "stage" && !L.opts.stageAuto;
-      if (manual && L.opts.stageScene !== scene) {
-        scene = L.opts.stageScene ?? 0;
+      const at = `${L.opts.stageSet}:${L.opts.stageScene ?? 0}`;
+      if (manual && at !== scene) {
+        scene = at;
         since = t;
       }
       drawLed(ctx, canvas.width, canvas.height, manual ? t : t % L.loop, L.data, manual ? { ...L.opts, stageSince: since } : L.opts, L.loop, L.photos);
@@ -377,9 +381,12 @@ export function LedEditor({ initial }: { initial?: { id: string; slug: string; s
 /* ---------------- Các bảng ---------------- */
 
 function TemplatesPanel({ design, photos, tick, onPick }: { design: LedDesign; photos: NonNullable<LedPhoto>[]; tick: number; onPick: (id: string) => void }) {
+  const [tag, setTag] = useState("");
   return (
+    <>
+    <TagFilter items={LED_PRESETS} value={tag} onChange={setTag} compact />
     <ul className="grid grid-cols-2 gap-3">
-      {LED_PRESETS.map((pr) => {
+      {LED_PRESETS.filter((p) => matchTag(p, tag)).map((pr) => {
         const active = design.opts.preset === pr.id;
         return (
           <li key={pr.id}>
@@ -400,6 +407,7 @@ function TemplatesPanel({ design, photos, tick, onPick }: { design: LedDesign; p
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -435,9 +443,15 @@ function ContentPanel({ data, opts, setData, patch }: { data: LedData; opts: Edi
         </div>
         {opts.mode === "stage" && (
           <div className="mt-3 space-y-3 rounded-xl bg-zinc-50 p-3">
+            <p className="text-sm font-medium">Kịch bản</p>
+            <div className="grid grid-cols-2 gap-2">
+              {keys(STAGE_SETS).map((id: StageSetId) => (
+                <Choice key={id} active={(opts.stageSet ?? "tiec-cuoi") === id} onClick={() => patch({ stageSet: id, stageScene: 0 })} title={STAGE_SETS[id].name} note={STAGE_SETS[id].note} />
+              ))}
+            </div>
             <p className="text-xs text-zinc-600">Bấm để xem thử từng cảnh. Lúc tiệc, chọn cảnh trên tab điều khiển (hoặc phím 1–6 trên màn chiếu).</p>
             <div className="grid grid-cols-2 gap-1.5">
-              {STAGE_SCENES.map((sc, i) => (
+              {stageScenes(opts).map((sc, i) => (
                 <button key={sc.id} type="button" onClick={() => patch({ stageScene: i, stageAuto: false })} aria-pressed={!opts.stageAuto && (opts.stageScene ?? 0) === i} className={`min-h-11 cursor-pointer rounded-lg border px-2 py-1.5 text-left text-[13px] transition ${!opts.stageAuto && (opts.stageScene ?? 0) === i ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white hover:border-zinc-400"}`}>
                   <span className="font-semibold">{i + 1}. {sc.name}</span>
                   <span className={`block text-[11px] leading-tight ${!opts.stageAuto && (opts.stageScene ?? 0) === i ? "text-white/70" : "text-zinc-500"}`}>{sc.note}</span>

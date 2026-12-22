@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { googleFontsUrl } from "@/lib/fonts";
-import { drawLed, drawSafeGuide, LED_FONTS, ledLoopMs, loadLedFonts, STAGE_SCENES } from "./ledScenes";
+import { drawLed, drawSafeGuide, LED_FONTS, ledLoopMs, loadLedFonts, stageScenes, STAGE_SETS } from "./ledScenes";
 import { loadPhotoUrl, normalizeDesign, sizeOf, type LedDesign } from "./ledShared";
 import { openStageChannel, stageKey, type StageMsg, type StageState } from "./ledStage";
 
@@ -16,6 +16,7 @@ const FONTS_HREF = googleFontsUrl(Object.values(LED_FONTS).map((f) => f.family))
 export function LedStageControl({ slug, state, photos: urls, title }: { slug: string; state: unknown; photos: string[]; title: string }) {
   const design = normalizeDesign(state as Partial<LedDesign>);
   const { w, h } = sizeOf(design);
+  const scenes = stageScenes(design.opts);
   const isStage = design.opts.mode === "stage";
   const [st, setSt] = useState<StageState>({ scene: design.opts.stageScene ?? 0, auto: !!design.opts.stageAuto, blackout: false });
   const [lastSeen, setLastSeen] = useState(0);
@@ -57,7 +58,7 @@ export function LedStageControl({ slug, state, photos: urls, title }: { slug: st
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const p = stageKey(e, stRef.current, STAGE_SCENES.length);
+      const p = stageKey(e, stRef.current, scenes.length);
       if (p) {
         e.preventDefault();
         send(p);
@@ -122,7 +123,7 @@ export function LedStageControl({ slug, state, photos: urls, title }: { slug: st
       <div className="mx-auto max-w-3xl">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#f1d58a]">LED Stage · Điều khiển</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#f1d58a]">LED Stage · {STAGE_SETS[design.opts.stageSet ?? "tiec-cuoi"]?.name ?? "Tiệc cưới"}</p>
             <h1 className="truncate text-xl font-semibold">{title}</h1>
           </div>
           <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${connected ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-200"}`} aria-live="polite">
@@ -145,7 +146,7 @@ export function LedStageControl({ slug, state, photos: urls, title }: { slug: st
         </div>
 
         <ol className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {STAGE_SCENES.map((sc, i) => {
+          {scenes.map((sc, i) => {
             const on = !st.auto && !st.blackout && st.scene === i;
             return (
               <li key={sc.id}>
@@ -168,7 +169,7 @@ export function LedStageControl({ slug, state, photos: urls, title }: { slug: st
           <button type="button" onClick={() => send({ scene: Math.max(0, st.scene - 1), auto: false, blackout: false })} className="min-h-12 cursor-pointer rounded-xl border border-white/15 text-sm font-semibold hover:border-white/40">
             ← Cảnh trước
           </button>
-          <button type="button" onClick={() => send({ scene: Math.min(STAGE_SCENES.length - 1, st.scene + 1), auto: false, blackout: false })} className="min-h-12 cursor-pointer rounded-xl border border-white/15 text-sm font-semibold hover:border-white/40">
+          <button type="button" onClick={() => send({ scene: Math.min(scenes.length - 1, st.scene + 1), auto: false, blackout: false })} className="min-h-12 cursor-pointer rounded-xl border border-white/15 text-sm font-semibold hover:border-white/40">
             Cảnh sau →
           </button>
           <button type="button" onClick={() => send({ auto: !st.auto, blackout: false })} aria-pressed={st.auto} className={`min-h-12 cursor-pointer rounded-xl border text-sm font-semibold ${st.auto ? "border-emerald-300 bg-emerald-300 text-zinc-950" : "border-white/15 hover:border-white/40"}`}>
