@@ -16,6 +16,7 @@ import {
   photoTime,
   preparePhotoUrl,
   sampleTime,
+  hasOwnText,
   SLIDE_FRAMES,
   SLIDE_H,
   SLIDE_MODES,
@@ -31,6 +32,8 @@ import {
   type SlideText,
   type SlideTransition,
 } from "./slideshowScenes";
+import { isSpecialFrame } from "./slideshowFrames";
+import { matchTag, TagFilter } from "./TagFilter";
 import { DEFAULT_DESIGN, MAX_SLIDE_PHOTOS, normalizeSlide, SAMPLE_CAPTIONS, SAMPLE_PHOTOS, SLIDE_TEMPLATES, type Music, type SavedMusic, type SlideDesign } from "./slideshowShared";
 
 export const LOOK_FONTS_HREF = googleFontsUrl([...new Set(SLIDE_LOOKS.flatMap((l) => [l.heading, l.script]))]);
@@ -425,13 +428,15 @@ export function SlideThumb({ text, opts, photos, captions, tick, width = 480 }: 
 /* ---------------- Các bảng ---------------- */
 
 function TemplatesPanel({ design, photos, captions, tick, onPick }: { design: SlideDesign; photos: SlidePhoto[]; captions: string[]; tick: number; onPick: (id: string) => void }) {
+  const [tag, setTag] = useState("");
   return (
     <>
-      {(["story", "loop"] as const).map((g) => (
+      <TagFilter compact items={SLIDE_TEMPLATES} value={tag} onChange={setTag} />
+      {(["story", "loop"] as const).filter((g) => SLIDE_TEMPLATES.some((x) => x.group === g && matchTag(x, tag))).map((g) => (
         <Group key={g} title={SLIDE_MODES[g].name}>
           <p className="-mt-1 text-xs text-zinc-500">{g === "story" ? "Chiếu một lần như phim ngắn, hợp lúc khai tiệc hoặc tải video." : "Quay vòng liên tục suốt buổi lễ, hợp màn hình sảnh và bàn ký tên."}</p>
           <ul className="grid grid-cols-2 gap-3">
-            {SLIDE_TEMPLATES.filter((x) => x.group === g).map((tpl) => {
+            {SLIDE_TEMPLATES.filter((x) => x.group === g && matchTag(x, tag)).map((tpl) => {
               const active = design.opts.preset === tpl.id;
               return (
                 <li key={tpl.id}>
@@ -445,7 +450,7 @@ function TemplatesPanel({ design, photos, captions, tick, onPick }: { design: Sl
                     <span className="block px-2.5 pb-2 pt-1.5">
                       <span className="block text-[13px] font-semibold leading-tight">
                         {tpl.name}
-                        {tpl.tag && <span className="ml-1.5 rounded-full bg-[#1d1a17] px-1.5 py-0.5 align-middle text-[9px] font-bold uppercase tracking-[0.12em] text-[#f1d58a]">{tpl.tag}</span>}
+                        {tpl.tag && <span className="my-1 block w-fit rounded-full bg-[#1d1a17] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#f1d58a]">{tpl.tag}</span>}
                       </span>
                       <span className="block truncate text-[11px] text-zinc-500">{tpl.note}</span>
                     </span>
@@ -543,7 +548,7 @@ function PhotosPanel({
         <p className="text-sm text-zinc-500">Chưa có ảnh nào, khung xem trước đang dùng ảnh mẫu.</p>
       )}
       <p className="text-xs leading-relaxed text-zinc-500">
-        {mode === "loop" && frame !== "split" && frame !== "polaroid" ? "Ở chế độ chiếu lặp, chú thích chỉ hiện khi không bật dải tên dưới. " : "Chú thích hiện cùng mỗi ảnh, để trống nếu không cần. "}Ảnh chỉ nằm trên máy bạn; khi bấm Lưu, ảnh được tải lên để link trình chiếu mở được trên máy chiếu ở tiệc.
+        {mode === "loop" && !hasOwnText(frame) && frame !== "polaroid" ? "Ở chế độ chiếu lặp, chú thích chỉ hiện khi không bật dải tên dưới. " : "Chú thích hiện cùng mỗi ảnh, để trống nếu không cần. "}Ảnh chỉ nằm trên máy bạn; khi bấm Lưu, ảnh được tải lên để link trình chiếu mở được trên máy chiếu ở tiệc.
       </p>
     </>
   );
@@ -636,7 +641,7 @@ function StylePanel({ opts, patch }: { opts: SlideOpts; patch: (p: Partial<Slide
           ))}
         </div>
       </Group>
-      <Group title="Chuyển cảnh">
+      {!isSpecialFrame(opts.frame) && <Group title="Chuyển cảnh">
         <div className="flex flex-wrap gap-1.5">
           {keys(SLIDE_TRANSITIONS)
             .filter((t: SlideTransition) => t !== "drop" || opts.frame === "polaroid")
@@ -646,8 +651,8 @@ function StylePanel({ opts, patch }: { opts: SlideOpts; patch: (p: Partial<Slide
               </button>
             ))}
         </div>
-      </Group>
-      {opts.frame !== "split" && (
+      </Group>}
+      {!hasOwnText(opts.frame) && (
         <Group title="Tên đôi trên ảnh">
           <div className="grid grid-cols-3 gap-2">
             {keys(SLIDE_OVERLAYS).map((o: SlideOverlay) => (

@@ -9,6 +9,7 @@
 import { lunarText } from "@/lib/lunar";
 import { getSlideLook, type SlideLook } from "@/lib/slideLooks";
 import { clamp01, easeOut, fitFont, formatViDate } from "@/lib/videoRecorder";
+import { isSpecialFrame, SPECIAL_FRAMES, type SpecialFrame } from "./slideshowFrames";
 
 export const SLIDE_W = 1920;
 export const SLIDE_H = 1080;
@@ -19,7 +20,7 @@ const TITLE_MS = 6500;
 const TR = 1100;
 
 export type SlideMode = "story" | "loop";
-export type SlideFrame = "full" | "cinema" | "mat" | "polaroid" | "split" | "outtakes" | "route" | "ambient";
+export type SlideFrame = "full" | "cinema" | "mat" | "polaroid" | "split" | "outtakes" | "route" | "ambient" | SpecialFrame;
 export type SlideTransition = "fade" | "flash" | "zoom" | "push" | "wipe" | "drop";
 export type SlideOverlay = "none" | "lower" | "corner";
 
@@ -36,9 +37,21 @@ export const SLIDE_FRAMES: Record<SlideFrame, { name: string; note: string }> = 
   outtakes: { name: "Mặt A · Mặt B", note: "Đĩa than trượt khỏi bìa, mỗi ảnh một bài" },
   route: { name: "Hành trình", note: "Đường đi trên bản đồ, mỗi ảnh một điểm dừng" },
   ambient: { name: "Bento đổi màu", note: "Lưới nhiều ảnh, đổi từng ô, nền đổi màu chậm" },
+  film: { name: "Cuộn phim", note: "Dải phim âm bản chạy ngang, từng khung sáng lên" },
+  magazine: { name: "Tạp chí", note: "Ba kiểu dàn trang luân phiên, chú thích thành tít lớn" },
+  tiles: { name: "Tường gạch lật", note: "40 ô gạch lật theo đường chéo thành ảnh mới" },
+  gallery: { name: "Hành lang tranh", note: "Máy quay đi dọc bức tường treo ảnh" },
+  crt: { name: "Tivi cổ", note: "Mỗi ảnh một kênh, nhiễu sóng khi đổi kênh" },
+  stamp: { name: "Con tem", note: "Ảnh thành tem thư, đóng dấu ngày cưới" },
+  triptych: { name: "Bình phong", note: "Ảnh chia ba tấm trượt vào khớp nhau" },
+  book: { name: "Lật album", note: "Cuốn album mở, trang giấy lật qua" },
+  fall: { name: "Thác ảnh", note: "Ba cột ảnh trôi ngược chiều nhau" },
+  bubbles: { name: "Bong bóng", note: "Ảnh tròn trôi lơ lửng" },
+  aurora: { name: "Cực quang", note: "Dải sáng uốn lượn sau ảnh" },
+  carousel: { name: "Đèn kéo quân", note: "Ảnh xoay vòng trên sàn bóng" },
 };
 /** Khung không dùng lớp chữ phủ (đã có chữ riêng trong bố cục). */
-const OWN_TEXT_FRAMES: SlideFrame[] = ["split", "outtakes", "route", "ambient"];
+export const hasOwnText = (f: SlideFrame) => ["split", "outtakes", "route", "ambient"].includes(f) || isSpecialFrame(f);
 export const SLIDE_TRANSITIONS: Record<SlideTransition, string> = {
   fade: "Mờ dần",
   flash: "Lộ sáng phim",
@@ -164,16 +177,16 @@ export function photoTime(i: number, count: number, opts: SlideOpts) {
 
 /* ---------------- Nét vẽ chung ---------------- */
 
-function setSpacing(ctx: CanvasRenderingContext2D, px: number) {
+export function setSpacing(ctx: CanvasRenderingContext2D, px: number) {
   if ("letterSpacing" in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${px}px`;
 }
 
-function hexA(hex: string, a: number) {
+export function hexA(hex: string, a: number) {
   const n = parseInt(hex.slice(1, 7), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-const smooth = (x: number) => {
+export const smooth = (x: number) => {
   const v = clamp01(x);
   return v * v * (3 - 2 * v);
 };
@@ -228,7 +241,7 @@ function drawRule(ctx: CanvasRenderingContext2D, cx: number, y: number, half: nu
   ctx.restore();
 }
 
-type Ctx = {
+export type Ctx = {
   /** Thời điểm trong vòng chiếu và độ dài vòng (nền đổi màu của Ambient khép vòng liền mạch). */
   t: number;
   total: number;
@@ -244,9 +257,9 @@ type Ctx = {
   text: SlideText;
 };
 
-const heading = (c: Ctx, s: number) => `500 ${s}px ${c.look.heading}`;
-const headingItalic = (c: Ctx, s: number) => `italic 500 ${s}px ${c.look.heading}`;
-const script = (c: Ctx, s: number) => `${s}px ${c.look.script}`;
+export const heading = (c: Ctx, s: number) => `500 ${s}px ${c.look.heading}`;
+export const headingItalic = (c: Ctx, s: number) => `italic 500 ${s}px ${c.look.heading}`;
+export const script = (c: Ctx, s: number) => `${s}px ${c.look.script}`;
 
 /* ---------------- Thẻ chữ (mở đầu, kết thúc, thẻ tên) ---------------- */
 
@@ -323,7 +336,7 @@ function drawCard(c: Ctx, photo: SlidePhoto | undefined, local: number, lines: {
 /* ---------------- Cảnh ảnh theo từng kiểu khung ---------------- */
 
 /** Ảnh phủ kín khung (x0,y0,W,H), trôi chậm. fitPortrait: ảnh dọc đặt giữa trên nền mờ thay vì bị cắt. */
-function kenBurns(c: Ctx, p: SlidePhoto, k: number, prog: number, x0: number, y0: number, W: number, H: number, fitPortrait: boolean) {
+export function kenBurns(c: Ctx, p: SlidePhoto, k: number, prog: number, x0: number, y0: number, W: number, H: number, fitPortrait: boolean) {
   const { ctx, opts } = c;
   const m = opts.motion;
   const dir = k % 2 === 0 ? 1 : -1;
@@ -553,7 +566,7 @@ function drawSplit(c: Ctx, k: number, local: number, len: number) {
 
 /* ---------------- Mặt A · Mặt B: mỗi ảnh một "bài hát" ---------------- */
 
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number) {
+export function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number) {
   const words = text.split(/\s+/);
   const lines: string[] = [];
   let cur = "";
@@ -853,7 +866,7 @@ function drawRoute(c: Ctx, k: number, local: number) {
 
 /* ---------------- Ambient: lưới bento, nền đổi màu chậm ---------------- */
 
-function hexToHsl(hex: string) {
+export function hexToHsl(hex: string) {
   const n = parseInt(hex.slice(1, 7), 16);
   const r = ((n >> 16) & 255) / 255;
   const g = ((n >> 8) & 255) / 255;
@@ -867,17 +880,17 @@ function hexToHsl(hex: string) {
   if (d2) h = max === r ? ((g - b) / d2) % 6 : max === g ? (b - r) / d2 + 2 : (r - g) / d2 + 4;
   return { h: (h * 60 + 360) % 360, s: s2, l };
 }
-const hsl = (h: number, s2: number, l: number) => `hsl(${((h % 360) + 360) % 360} ${Math.round(s2 * 100)}% ${Math.round(l * 100)}%)`;
+export const hsl = (h: number, s2: number, l: number) => `hsl(${((h % 360) + 360) % 360} ${Math.round(s2 * 100)}% ${Math.round(l * 100)}%)`;
 
 /** Ô ảnh bento: ảnh mới nhất thuộc ô j (theo thứ tự ảnh) tính tới ảnh k. */
-function tilePhoto(n: number, k: number, j: number, tiles: number) {
+export function tilePhoto(n: number, k: number, j: number, tiles: number) {
   for (let i = k; i >= 0; i--) if (i % tiles === j) return i;
   // Đầu vòng: lấy ảnh cuối cùng thuộc ô đó (khớp với cuối vòng trước)
   for (let i = n - 1; i >= 0; i--) if (i % tiles === j) return i;
   return 0;
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -1091,9 +1104,39 @@ function drawFinish(c: Ctx, t: number) {
 
 /* ---------------- Ghép cảnh ---------------- */
 
+/** Lớp vẽ rời: khung nhiều lớp phải mờ dần như một tấm, nếu không các lớp nhìn xuyên qua nhau. */
+let layer: HTMLCanvasElement | null = null;
+function drawAsLayer(c: Ctx, alpha: number, draw: (c: Ctx) => void) {
+  if (!layer) {
+    layer = document.createElement("canvas");
+    layer.width = SLIDE_W;
+    layer.height = SLIDE_H;
+  }
+  const lx = layer.getContext("2d")!;
+  lx.save();
+  lx.textBaseline = "alphabetic";
+  draw({ ...c, ctx: lx });
+  lx.restore();
+  c.ctx.save();
+  c.ctx.globalAlpha = alpha;
+  c.ctx.drawImage(layer, 0, 0, SLIDE_W, SLIDE_H);
+  c.ctx.restore();
+}
+
+/** Các khung tự lo phần chữ của mình. */
+function drawOwn(c: Ctx, k: number, local: number, len: number) {
+  const f = c.opts.frame;
+  if (f === "split") drawSplit(c, k, local, len);
+  else if (f === "outtakes") drawOuttakes(c, k, local, len);
+  else if (f === "route") drawRoute(c, k, local);
+  else if (f === "ambient") drawAmbient(c, k, local, len);
+  else if (isSpecialFrame(f)) SPECIAL_FRAMES[f](c, k, local, len);
+}
+
 function drawSeg(c: Ctx, seg: Seg, local: number, enter: number, exit: number) {
   const { ctx, opts, text } = c;
-  const tr = opts.transition;
+  // Khung Signature có chuyển cảnh riêng (lật trang, chạy phim…), chỉ cần lớp mờ dần
+  const tr = isSpecialFrame(opts.frame) ? "fade" : opts.transition;
   const entering = enter < 1;
   const e = smooth(enter);
   // Polaroid rơi xuống: tấm mới rơi lên mặt bàn của cảnh trước (ảnh đầu tiên thì mờ dần như thường)
@@ -1121,12 +1164,11 @@ function drawSeg(c: Ctx, seg: Seg, local: number, enter: number, exit: number) {
     if (opts.frame === "polaroid") drawPolaroid(c, k, local, len, tr === "drop" ? exit : 0, dropping && entering, dropping ? enter : 1);
     else if (opts.frame === "cinema") drawCinema(c, k, local, len);
     else if (opts.frame === "mat") drawMat(c, k, local, len);
-    else if (opts.frame === "split") drawSplit(c, k, local, len);
-    else if (opts.frame === "outtakes") drawOuttakes(c, k, local, len);
-    else if (opts.frame === "route") drawRoute(c, k, local);
-    else if (opts.frame === "ambient") drawAmbient(c, k, local, len);
+    else if (hasOwnText(opts.frame) && ctx.globalAlpha < 1) {
+      drawAsLayer(c, ctx.globalAlpha, (lc) => drawOwn(lc, k, local, len));
+    } else if (hasOwnText(opts.frame)) drawOwn(c, k, local, len);
     else drawFull(c, k, local, len);
-    if (opts.overlay !== "none" && !OWN_TEXT_FRAMES.includes(opts.frame)) drawOverlay(c, k, local, len);
+    if (opts.overlay !== "none" && !hasOwnText(opts.frame)) drawOverlay(c, k, local, len);
   } else {
     const note = opts.lunarOn ? c.lunar : "";
     if (seg.kind === "outro") drawCard(c, c.photos[c.photos.length - 1], local, { eyebrow: c.names, title: text.thanks.trim() || "Cảm ơn quý khách", sub: c.dots });

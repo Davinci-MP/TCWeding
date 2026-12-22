@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { patchDraft } from "@/components/thiep/draftStore";
 import { SLIDE_LOOKS } from "@/lib/slideLooks";
+import { FEATURED_SLIDES } from "@/lib/slideTemplates";
 import { LOOK_FONTS_HREF, SlideThumb, useSampleSlides } from "./SlideshowEditor";
 import { loadLookFonts, SLIDE_MODES } from "./slideshowScenes";
 import { DEFAULT_DESIGN, SAMPLE_CAPTIONS, SLIDE_TEMPLATES } from "./slideshowShared";
 
 /**
- * Mục "Slideshow tiệc cưới" ở trang chủ: 8 mẫu của trình chỉnh sửa slideshow, chia hai nhóm.
+ * Mục "Slideshow tiệc cưới" ở trang chủ: 8 mẫu tiêu biểu, chia hai nhóm; đủ bộ ở /slideshow.
  * Mỗi mẫu tự làm miễn phí (mở trình chỉnh sửa) hoặc nhờ studio làm kèm thiệp (ghi vào bản nháp đặt thiệp).
  */
 export function SlideshowShowcase() {
@@ -34,7 +35,7 @@ export function SlideshowShowcase() {
             <p className="text-sm text-white/55">{g === "story" ? "Chiếu một lần như phim ngắn: mở đầu, từng ảnh có chú thích, lời cảm ơn" : "Quay vòng suốt buổi lễ trên màn hình sảnh, không có màn đen giữa các vòng"}</p>
           </div>
           <ul className="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-            {SLIDE_TEMPLATES.filter((t) => t.group === g).map((t) => (
+            {SLIDE_TEMPLATES.filter((t) => t.group === g && FEATURED_SLIDES.includes(t.id)).map((t) => (
               <li key={t.id}>
                 <Link href={`/slideshow/thiet-ke?mau=${t.id}`} className="block overflow-hidden rounded-xl ring-1 ring-white/10 transition hover:ring-white/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40" aria-label={`Làm slideshow theo mẫu ${t.name}`}>
                   <SlideThumb text={DEFAULT_DESIGN.text} opts={{ ...DEFAULT_DESIGN.opts, ...t.opts }} photos={photos} captions={SAMPLE_CAPTIONS} tick={tick} width={560} />
@@ -57,6 +58,11 @@ export function SlideshowShowcase() {
           </ul>
         </div>
       ))}
+      <p className="text-center">
+        <Link href="/slideshow" className="inline-flex min-h-11 items-center rounded-full border border-white/30 px-6 text-sm font-semibold text-white hover:border-white/70">
+          Xem đủ {SLIDE_TEMPLATES.length} mẫu slideshow
+        </Link>
+      </p>
     </div>
   );
 }

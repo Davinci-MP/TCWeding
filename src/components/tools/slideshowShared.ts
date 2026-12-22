@@ -2,7 +2,7 @@
 
 import { DEMO_COUPLE } from "@/lib/invitation";
 import { SLIDE_DEMO_PHOTOS } from "@/lib/thiep";
-import type { SlideOpts, SlideText } from "./slideshowScenes";
+import { SLIDE_FRAMES, type SlideFrame, type SlideOpts, type SlideText } from "./slideshowScenes";
 
 export const MAX_SLIDE_PHOTOS = 40;
 
@@ -55,7 +55,7 @@ export function normalizeSlide(raw: { text?: Partial<SlideText>; opts?: Partial<
     opts: {
       look: typeof o.look === "string" ? o.look : DEFAULT_OPTS.look,
       mode: pick(o.mode, ["story", "loop"], DEFAULT_OPTS.mode),
-      frame: pick(o.frame, ["full", "cinema", "mat", "polaroid", "split", "outtakes", "route", "ambient"], DEFAULT_OPTS.frame),
+      frame: pick(o.frame, Object.keys(SLIDE_FRAMES) as SlideFrame[], DEFAULT_OPTS.frame),
       transition: pick(o.transition, ["fade", "flash", "zoom", "push", "wipe", "drop"], DEFAULT_OPTS.transition),
       overlay: pick(o.overlay, ["none", "lower", "corner"], DEFAULT_OPTS.overlay),
       pace: num(o.pace, 3000, 12000, DEFAULT_OPTS.pace),
