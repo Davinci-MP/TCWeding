@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { googleFontsUrl } from "@/lib/fonts";
 import { Thumb, useSamplePhotos } from "./LedEditor";
 import { LED_FONTS, LED_PRESETS, loadLedFonts } from "./ledScenes";
+import { matchTag, TagFilter } from "./TagFilter";
 import { DEFAULT_DESIGN } from "./ledShared";
 
 const FONTS_HREF = googleFontsUrl(Object.values(LED_FONTS).map((f) => f.family));
@@ -13,6 +14,7 @@ const FONTS_HREF = googleFontsUrl(Object.values(LED_FONTS).map((f) => f.family))
 export function LedGallery() {
   const photos = useSamplePhotos();
   const [tick, setTick] = useState(0);
+  const [tag, setTag] = useState("");
   const [mine, setMine] = useState<{ id: string; slug: string; title: string; updatedAt: string }[]>([]);
   useEffect(() => {
     Promise.all(Object.keys(LED_FONTS).map((f) => loadLedFonts(f as keyof typeof LED_FONTS, `${DEFAULT_DESIGN.data.groom} ${DEFAULT_DESIGN.data.bride}`))).then(() => setTick((n) => n + 1));
@@ -52,8 +54,11 @@ export function LedGallery() {
           <h2 className="font-serif-display text-2xl font-semibold sm:text-3xl">Chọn một mẫu để bắt đầu</h2>
           <p className="text-sm text-zinc-500">Mỗi mẫu đều đổi được tông màu, nền, mật độ và tốc độ chuyển động</p>
         </div>
+        <div className="mt-5">
+          <TagFilter items={LED_PRESETS} value={tag} onChange={setTag} />
+        </div>
         <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {LED_PRESETS.map((pr) => (
+          {LED_PRESETS.filter((p) => matchTag(p, tag)).map((pr) => (
             <li key={pr.id}>
               <Link href={`/man-hinh-led/thiet-ke?mau=${pr.id}`} className="group block overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-900/20">
                 <Thumb data={DEFAULT_DESIGN.data} opts={{ ...DEFAULT_DESIGN.opts, ...pr.opts, preset: pr.id }} photos={photos} tick={tick} width={640} />

@@ -5,6 +5,7 @@
  */
 import { initials } from "@/lib/invitation";
 import { lunarText } from "@/lib/lunar";
+import { drawStageBackdrop } from "./ledStageBackdrops";
 import { drawBackdrop, LED_BACKDROPS, type LedBackdrop, type Tone } from "./ledBackdrops";
 import { clamp01, easeOut, fitFont, formatViDate } from "@/lib/videoRecorder";
 
@@ -155,6 +156,8 @@ export type LedOptions = {
   lunarOn: boolean;
   /** Sân khấu: cảnh đang chiếu (0–5), chiếu tự động lần lượt hay chọn tay từ tab điều khiển. */
   stageScene?: number;
+  /** Kịch bản 6 cảnh đang dùng. */
+  stageSet?: StageSetId;
   stageAuto?: boolean;
   /** Thời điểm (cùng mốc với t) bắt đầu cảnh hiện tại, để chữ hiện lại từ đầu khi đổi cảnh. */
   stageSince?: number;
@@ -165,17 +168,100 @@ export type LedOptions = {
 /** Tĩnh: mọi thông tin cùng lúc. Chuyển cảnh: lần lượt tự động. Sân khấu: 6 cảnh, điều khiển từ tab riêng. */
 export type LedMode = "static" | "scenes" | "stage";
 
-type Block = "mono" | "eyebrow" | "names" | "date" | "lunar" | "time" | "venue" | "family" | "bigMessage" | "message" | "namesSmall" | "stageMsg";
+type Block = "mono" | "eyebrow" | "names" | "date" | "lunar" | "time" | "venue" | "family" | "bigMessage" | "message" | "namesSmall" | "stageTitle" | "stageMsg" | "stageSub";
 
-/** 6 cảnh của chế độ Sân khấu, theo trình tự một buổi tiệc cưới. */
-export const STAGE_SCENES: { id: string; name: string; note: string; blocks: Block[]; msg?: string }[] = [
-  { id: "chao-don", name: "Chào đón", note: "Tên đôi, lời chào khi khách vào", blocks: ["mono", "eyebrow", "names"] },
-  { id: "lich-le", name: "Lịch lễ", note: "Ngày, âm lịch, giờ, nơi tổ chức", blocks: ["date", "lunar", "time", "venue"] },
-  { id: "gia-dinh", name: "Hai gia đình", note: "Bố mẹ hai bên", blocks: ["family"] },
-  { id: "nghi-le", name: "Nghi lễ", note: "Mời khách ổn định chỗ ngồi", blocks: ["stageMsg", "namesSmall"], msg: "Xin mời quý khách an toạ, nghi lễ thành hôn sắp bắt đầu" },
-  { id: "nang-ly", name: "Nâng ly", note: "Mời khách cùng chúc mừng", blocks: ["stageMsg", "namesSmall"], msg: "Mời quý khách cùng nâng ly chúc mừng hạnh phúc" },
-  { id: "cam-on", name: "Cảm ơn", note: "Lời nhắn khi tiễn khách", blocks: ["bigMessage", "namesSmall"] },
-];
+export type StageScene = {
+  id: string;
+  name: string;
+  note: string;
+  blocks: Block[];
+  /** Dòng chữ nhỏ mở đầu cảnh. */
+  title?: string;
+  /** Câu chính của cảnh. */
+  msg?: string;
+  /** Câu phụ in nghiêng dưới câu chính. */
+  sub?: string;
+  /** Câu chính cỡ lớn (câu ngắn, đọc được từ cuối sảnh). */
+  big?: boolean;
+};
+
+export type StageSetId = "tiec-cuoi" | "gia-tien" | "dai-nhac-hoi" | "pho-den-long" | "le-duong-hoa";
+
+/** Kịch bản sân khấu: mỗi bộ 6 cảnh theo trình tự của một kiểu lễ. Bộ đầu là bộ gốc, bản lưu cũ dùng bộ này. */
+export const STAGE_SETS: Record<StageSetId, { name: string; note: string; scenes: StageScene[] }> = {
+  "tiec-cuoi": {
+    name: "Tiệc cưới",
+    note: "Đón khách, nghi lễ, nâng ly",
+    scenes: [
+      { id: "chao-don", name: "Chào đón", note: "Tên đôi, lời chào khi khách vào", blocks: ["mono", "eyebrow", "names"] },
+      { id: "lich-le", name: "Lịch lễ", note: "Ngày, âm lịch, giờ, nơi tổ chức", blocks: ["date", "lunar", "time", "venue"] },
+      { id: "gia-dinh", name: "Hai gia đình", note: "Bố mẹ hai bên", blocks: ["family"] },
+      { id: "nghi-le", name: "Nghi lễ", note: "Mời khách ổn định chỗ ngồi", blocks: ["stageMsg", "namesSmall"], msg: "Xin mời quý khách an toạ, nghi lễ thành hôn sắp bắt đầu" },
+      { id: "nang-ly", name: "Nâng ly", note: "Mời khách cùng chúc mừng", blocks: ["stageMsg", "namesSmall"], msg: "Mời quý khách cùng nâng ly chúc mừng hạnh phúc" },
+      { id: "cam-on", name: "Cảm ơn", note: "Lời nhắn khi tiễn khách", blocks: ["bigMessage", "namesSmall"] },
+    ],
+  },
+  "gia-tien": {
+    name: "Lễ gia tiên",
+    note: "Hai họ, dâng hương, trao nữ trang",
+    scenes: [
+      { id: "ra-mat", name: "Ra mắt", note: "Tên đôi khi hai họ vào chỗ", blocks: ["eyebrow", "names"] },
+      { id: "hai-ho", name: "Hai họ", note: "Giới thiệu bố mẹ hai bên", blocks: ["stageTitle", "family"], title: "Trân trọng giới thiệu" },
+      { id: "ngay-lanh", name: "Ngày lành", note: "Ngày dương lịch và âm lịch", blocks: ["stageTitle", "date", "lunar"], title: "Ngày lành tháng tốt" },
+      { id: "dang-huong", name: "Dâng hương", note: "Đôi trẻ thắp hương trước bàn thờ", blocks: ["stageTitle", "stageMsg", "stageSub"], title: "Lễ gia tiên", msg: "Kính cáo tổ tiên", sub: "Hai con xin nên duyên vợ chồng", big: true },
+      { id: "nu-trang", name: "Trao nữ trang", note: "Hai họ trao quà và nữ trang", blocks: ["stageTitle", "stageMsg", "namesSmall"], title: "Lễ trao nữ trang", msg: "Của hồi môn là tấm lòng cha mẹ" },
+      { id: "cam-ta", name: "Cảm tạ", note: "Hai họ cảm ơn quan khách", blocks: ["stageTitle", "bigMessage", "namesSmall"], title: "Hai họ cảm tạ" },
+    ],
+  },
+  "dai-nhac-hoi": {
+    name: "Đại nhạc hội",
+    note: "Check-in, khiêu vũ, lên nhạc",
+    scenes: [
+      { id: "check-in", name: "Check-in", note: "Tên đôi, giờ và nơi tổ chức", blocks: ["eyebrow", "names", "time", "venue"] },
+      { id: "nhan-vat-chinh", name: "Nhân vật chính", note: "Cô dâu chú rể bước ra sân khấu", blocks: ["stageTitle", "names"], title: "Xin một tràng pháo tay cho" },
+      { id: "dieu-nhay", name: "Điệu nhảy đầu", note: "First dance của hai bạn", blocks: ["stageTitle", "stageMsg", "namesSmall"], title: "First dance", msg: "Điệu nhảy đầu tiên", big: true },
+      { id: "cat-banh", name: "Cắt bánh", note: "Cắt bánh, rót tháp rượu", blocks: ["stageTitle", "stageMsg", "stageSub"], title: "Cắt bánh & rót rượu", msg: "Ba, hai, một!", sub: "Cả nhà cùng đếm ngược nào", big: true },
+      { id: "len-nhac", name: "Lên nhạc", note: "Mời mọi người ra sàn nhảy", blocks: ["stageMsg", "stageSub"], msg: "Quẩy lên!", sub: "Mời cả nhà ra sàn nhảy", big: true },
+      { id: "ha-man", name: "Hạ màn", note: "Lời nhắn cuối đêm", blocks: ["bigMessage", "namesSmall"] },
+    ],
+  },
+  "pho-den-long": {
+    name: "Phố đèn lồng",
+    note: "Kể chuyện, gửi điều ước",
+    scenes: [
+      { id: "len-den", name: "Lên đèn", note: "Tên đôi khi phố lên đèn", blocks: ["eyebrow", "names"] },
+      { id: "hen-uoc", name: "Hẹn ước", note: "Ngày, giờ, nơi tổ chức", blocks: ["stageTitle", "date", "lunar", "time", "venue"], title: "Hẹn nhau ngày" },
+      { id: "chuyen-minh", name: "Chuyện mình", note: "Mở đầu phần kể chuyện tình yêu", blocks: ["stageTitle", "stageMsg", "namesSmall"], title: "Chuyện chúng mình", msg: "Hai con đường, từ nay về chung một mái nhà" },
+      { id: "hai-ben", name: "Hai bên gia đình", note: "Bố mẹ hai bên", blocks: ["stageTitle", "family"], title: "Với tất cả biết ơn" },
+      { id: "tha-den", name: "Thả đèn", note: "Khách gửi lời chúc, điều ước", blocks: ["stageTitle", "stageMsg", "stageSub"], title: "Gửi một điều ước", msg: "Thắp đèn cho yêu thương", sub: "Mời quý khách gửi lời chúc đến hai bạn", big: true },
+      { id: "tien-khach", name: "Tiễn khách", note: "Lời nhắn khi tiễn khách", blocks: ["bigMessage", "namesSmall"] },
+    ],
+  },
+  "le-duong-hoa": {
+    name: "Lễ đường hoa",
+    note: "Lời thề, trao nhẫn, tung hoa",
+    scenes: [
+      { id: "vao-le", name: "Vào lễ đường", note: "Tên đôi và ngày cưới", blocks: ["eyebrow", "names", "date"] },
+      { id: "loi-the", name: "Lời thề", note: "Hai bạn đọc lời thề", blocks: ["stageTitle", "stageMsg", "namesSmall"], title: "Lời thề nguyện", msg: "Dù mưa hay nắng, mình vẫn nắm tay nhau" },
+      { id: "trao-nhan", name: "Trao nhẫn", note: "Khoảnh khắc trao nhẫn", blocks: ["stageTitle", "stageMsg", "stageSub"], title: "Trao nhẫn cưới", msg: "Em đồng ý", sub: "Một vòng tròn nhỏ, một đời bên nhau", big: true },
+      { id: "nen-duyen", name: "Nên duyên", note: "Tuyên bố vợ chồng", blocks: ["stageTitle", "names"], title: "Chính thức là vợ chồng" },
+      { id: "tung-hoa", name: "Tung hoa", note: "Mời khách lên bắt hoa cưới", blocks: ["stageTitle", "stageMsg", "stageSub"], title: "Tung hoa cưới", msg: "Ai sẽ là người tiếp theo?", sub: "Mời các bạn độc thân tiến lên phía trước", big: true },
+      { id: "cam-on", name: "Cảm ơn", note: "Lời nhắn cuối lễ", blocks: ["bigMessage", "namesSmall"] },
+    ],
+  },
+};
+/** Các cảnh của kịch bản đang chọn (bản lưu cũ chưa có stageSet thì dùng bộ Tiệc cưới). */
+export const stageScenes = (o: Pick<LedOptions, "stageSet">) => (STAGE_SETS[o.stageSet ?? "tiec-cuoi"] ?? STAGE_SETS["tiec-cuoi"]).scenes;
+
+/** Cảnh sân khấu tại thời điểm t: tự động thì lần lượt; chọn tay thì giữ cảnh, thời gian tính từ lúc đổi cảnh. */
+function stageAt(t: number, loopMs: number, o: LedOptions) {
+  const list = stageScenes(o);
+  const ms = loopMs / list.length;
+  const last = list.length - 1;
+  const auto = o.stageAuto ?? false;
+  const i = Math.max(0, Math.min(last, (auto ? Math.floor(t / ms) : Math.round(o.stageScene ?? 0)) || 0));
+  return { scene: list[i], tt: auto ? t - i * ms : Math.max(0, t - (o.stageSince ?? 0)), ms: auto ? ms : 1e12 };
+}
 
 export const DEFAULT_OPTIONS: LedOptions = {
   theme: "ruou-vang",
@@ -198,13 +284,18 @@ export const DEFAULT_OPTIONS: LedOptions = {
   dateStyle: "line",
   lunarOn: true,
   stageScene: 0,
+  stageSet: "tiec-cuoi",
   stageAuto: false,
   safe: 0,
 };
 
 /** Kiểu gợi ý: phối sẵn màu, bố cục, font, khung và hiệu ứng. */
 export const LED_PRESETS: { id: string; name: string; note?: string; tag?: string; opts: Partial<LedOptions> }[] = [
-  { id: "san-khau", name: "LED Stage · Sân khấu", tag: "Stage", note: "6 cảnh theo buổi tiệc, điều khiển từ tab riêng", opts: { backdrop: "galaxy", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "stage", stageAuto: false, stageScene: 0, safe: 0.04, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "san-khau", name: "Sân khấu Ngân Hà", tag: "Stage", note: "6 cảnh tiệc cưới trên nền ngân hà", opts: { backdrop: "galaxy", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "stage", stageSet: "tiec-cuoi", stageAuto: false, stageScene: 0, safe: 0.04, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "san-khau-gia-tien", name: "Lễ Gia Tiên", tag: "Stage", note: "Đầm sen đêm rằm, 6 cảnh lễ hai họ", opts: { backdrop: "lotus", theme: "ngoc-luc-bao", layout: "classic", nameFont: "charm", frame: "none", effect: "auto", intro: "rise", safe: 0.04, stageSet: "gia-tien", mode: "stage", stageAuto: false, stageScene: 0, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "san-khau-nhac-hoi", name: "Đại Nhạc Hội", tag: "Stage", note: "Đèn quét, cầu gương, 6 cảnh quẩy hết mình", opts: { backdrop: "beams", theme: "art-deco", layout: "classic", nameFont: "playfair", frame: "none", effect: "confetti", intro: "glow", safe: 0.06, stageSet: "dai-nhac-hoi", mode: "stage", stageAuto: false, stageScene: 0, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "san-khau-den-long", name: "Phố Đèn Lồng", tag: "Stage", note: "Phố cổ lên đèn, 6 cảnh kể chuyện", opts: { backdrop: "lanterns", theme: "hoang-hon", layout: "classic", nameFont: "dancing", frame: "none", effect: "auto", intro: "write", safe: 0.06, stageSet: "pho-den-long", mode: "stage", stageAuto: false, stageScene: 0, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
+  { id: "san-khau-le-duong", name: "Lễ Đường Hoa", tag: "Stage", note: "Vòm hoa ban ngày, 6 cảnh lời thề", opts: { backdrop: "garden", theme: "hoa-hong", layout: "classic", nameFont: "alex-brush", frame: "none", effect: "none", intro: "rise", safe: 0.08, stageSet: "le-duong-hoa", mode: "stage", stageAuto: false, stageScene: 0, dateStyle: "calendar", show: { date: true, family: true, message: true } } },
   { id: "tinh-tu", name: "Tinh Tú · sao rơi", note: "Trần và thảm sao lấp lánh", opts: { backdrop: "starfall", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
   { id: "ngan-ha", name: "Ngân Hà", note: "Dải ngân hà vắt chéo bầu trời", opts: { backdrop: "galaxy", theme: "dem-sao", layout: "classic", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "rise", mode: "scenes", dateStyle: "calendar", show: { date: true, family: true, message: true } } },
   { id: "troi-sao", name: "Trời Sao", note: "Viền kim tuyến, sao băng", opts: { backdrop: "nightsky", theme: "bac", layout: "monogram", nameFont: "great-vibes", frame: "none", effect: "auto", intro: "glow", mode: "static", dateStyle: "line", show: { date: true, family: false, message: true } } },
@@ -859,6 +950,10 @@ function drawCollage(ctx: CanvasRenderingContext2D, r: Box, photos: NonNullable<
 /** Tông của nền có chất liệu, lấy từ bảng màu đang chọn. */
 function backdropTone(p: Palette): Tone {
   return {
+    bg: p.bg,
+    accent: p.accent,
+    particle: p.particle,
+    light: p.light,
     sky: p.light ? mix(p.accent, "#04050a", 0.86) : mix(p.bg[0], "#02030a", 0.5),
     star: p.light ? "#ffffff" : mix(p.particle, "#ffffff", 0.6),
     glow: mix(p.light ? p.accent : p.bg[0], "#d6e0ff", 0.55),
@@ -878,7 +973,7 @@ export function ledScenes(data: LedData, opts: LedOptions): Block[][] {
 
 /** Độ dài một vòng video: chuyển cảnh thì bằng số cảnh × thời lượng mỗi cảnh. */
 export function ledLoopMs(data: LedData, opts: LedOptions, staticMs: number) {
-  if (opts.mode === "stage") return STAGE_SCENES.length * (opts.sceneSec || 8) * 1000;
+  if (opts.mode === "stage") return stageScenes(opts).length * (opts.sceneSec || 8) * 1000;
   return opts.mode === "scenes" ? ledScenes(data, opts).length * (opts.sceneSec || 8) * 1000 : staticMs;
 }
 
@@ -912,6 +1007,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const p = palette(opts);
   const unitAll = Math.min(W, H);
   const bd: LedBackdrop = opts.backdrop ?? "plain";
+  const stage = opts.mode === "stage" ? stageAt(t, loopMs, opts) : null;
   const darkBd = LED_BACKDROPS[bd].dark;
   // Nền có chất liệu đã lấp lánh sẵn: "tự động" thì không thêm hạt
   const effect = opts.effect === "auto" ? (bd === "plain" ? p.effect : "none") : opts.effect;
@@ -957,7 +1053,9 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
     ctx.fillStyle = rgba(p.bg[1], album ? 0.12 : 0.22);
     ctx.fillRect(0, 0, W, H);
   } else if (bd !== "plain") {
-    drawBackdrop(ctx, W, H, c, bd, backdropTone(p), opts.density, opts.speed ?? 1);
+    const tone = backdropTone(p);
+    // Nền sân khấu đáp lại lúc đổi cảnh; ngoài chế độ Sân khấu thì chỉ chạy nền
+    if (!drawStageBackdrop(ctx, W, H, c, bd, tone, opts.density, opts.speed ?? 1, stage ? stage.tt / 1000 : -1)) drawBackdrop(ctx, W, H, c, bd, tone, opts.density, opts.speed ?? 1);
   } else {
     drawBackground(ctx, W, H, c, p);
     drawMotif(ctx, W, H, c, p);
@@ -975,6 +1073,8 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   // 2. Vùng ảnh / khung vòm và vùng chữ
   let box: Box = { x: 0, y: 0, w: W, h: H };
   const pad = unitAll * 0.08;
+  const floor = onPhoto ? 0 : LED_BACKDROPS[bd].floor ?? 0;
+  if (floor && !["split", "arch", "collage"].includes(opts.layout)) box = { x: 0, y: 0, w: W, h: H * (1 - floor) };
   if (opts.layout === "split" || opts.layout === "arch") {
     let pic: Box;
     if (tallScreen) {
@@ -1045,24 +1145,17 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
   const wideBox = bw / bh > 2.2;
   const tallBox = bh > bw * 1.15;
   // Tĩnh: mọi khối cùng lúc. Chuyển cảnh: chỉ khối của cảnh hiện tại, thời gian tính lại từ đầu cảnh.
-  const stageMode = opts.mode === "stage";
-  const scenesMode = opts.mode === "scenes" || stageMode;
+  const scenesMode = opts.mode === "scenes" || !!stage;
   const show = opts.show ?? DEFAULT_OPTIONS.show;
   let blocks: Block[];
   let tt = t;
   let LL = loopMs;
-  let stageText = "";
   const hasFamily = [data.groomFather, data.groomMother, data.brideFather, data.brideMother].some((x) => x?.trim());
-  if (stageMode) {
-    // Tự động (và khi xuất video): lần lượt 6 cảnh. Chọn tay: giữ nguyên cảnh, chữ hiện lại từ lúc đổi cảnh.
-    const sceneMs = loopMs / STAGE_SCENES.length;
-    const auto = opts.stageAuto ?? false;
-    const i = auto ? Math.max(0, Math.min(STAGE_SCENES.length - 1, Math.floor(t / sceneMs) || 0)) : Math.max(0, Math.min(STAGE_SCENES.length - 1, Math.round(opts.stageScene ?? 0)));
-    const sc = STAGE_SCENES[i];
-    blocks = sc.id === "gia-dinh" && !hasFamily ? ["names"] : sc.blocks;
-    stageText = sc.msg ?? "";
-    tt = auto ? t - i * sceneMs : Math.max(0, t - (opts.stageSince ?? 0));
-    LL = auto ? sceneMs : 1e12;
+  if (stage) {
+    // Cảnh chỉ có gia đình mà chưa nhập tên bố mẹ thì hiện tên đôi
+    blocks = stage.scene.blocks.includes("family") && !hasFamily ? ["eyebrow", "names"] : stage.scene.blocks;
+    tt = stage.tt;
+    LL = stage.ms;
   } else if (scenesMode) {
     const list = ledScenes(data, opts);
     const sceneMs = loopMs / list.length;
@@ -1107,12 +1200,15 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
       const R = s(unit * (tallBox ? 0.2 : 0.15));
       rows.push({ h: R * 2.55, draw: (y) => drawMonogram(ctx, textCx, y - R * 1.15, R, mono, c, p, opts, ink) });
     }
-    if (has("eyebrow") && data.eyebrow.trim()) {
+    const kicker = has("stageTitle") ? stage?.scene.title ?? "" : has("eyebrow") ? data.eyebrow.trim() : "";
+    if (kicker) {
       rows.push({
+        // Tiêu đề phía trên bảng hai họ cần cách xa hơn
         h: eyebrowSize * 2.4,
-        draw: (y) => {
+        draw: (yy) => {
+          const y = yy - (has("family") ? eyebrowSize * 0.9 : 0);
           setSpacing(ctx, eyebrowSize * 0.42);
-          const text = data.eyebrow.trim().toUpperCase();
+          const text = kicker.toUpperCase();
           fitFont(ctx, text, (z) => sub(z), eyebrowSize, maxW * 0.72);
           ctx.fillStyle = ink.soft;
           ctx.fillText(text, textCx, y);
@@ -1146,8 +1242,11 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
       rows.push(nameRow(bride));
     }
     if (has("date") && dateLine && opts.dateStyle === "calendar" && dp) {
-      const big = dateSize * (wideBox ? 3.2 : 4.4);
-      const side = dateSize * 1.15;
+      // Màn đứng hẹp: thu cả hàng "THÁNG · ngày · NĂM" cho vừa bề ngang
+      const row = dateSize * ((wideBox ? 3.2 : 4.4) * 1.1 + 1.15 * 20);
+      const fit = Math.min(1, maxW / row);
+      const big = dateSize * (wideBox ? 3.2 : 4.4) * fit;
+      const side = dateSize * 1.15 * fit;
       rows.push({
         h: dateSize * 2.4,
         draw: (y) => {
@@ -1237,7 +1336,7 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
         { title: "NHÀ TRAI", lines: [data.groomFather, data.groomMother].map((x) => x?.trim()).filter(Boolean) as string[] },
         { title: "NHÀ GÁI", lines: [data.brideFather, data.brideMother].map((x) => x?.trim()).filter(Boolean) as string[] },
       ].filter((x) => x.lines.length);
-      const fs = smallSize * (blocks.length === 1 ? 1.75 : 1);
+      const fs = smallSize * (blocks.length <= 2 ? 1.75 : 1);
       const n = Math.max(1, ...sides.map((x) => x.lines.length));
       if (sides.length) {
         rows.push({
@@ -1267,8 +1366,8 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
       }
     }
     if (has("bigMessage") || has("stageMsg")) {
-      const text = has("stageMsg") ? stageText : data.message.trim() || "Cảm ơn quý khách đã đến chung vui cùng gia đình";
-      const msgSize = nameSize * 0.48;
+      const text = has("stageMsg") ? stage?.scene.msg ?? "" : data.message.trim() || "Cảm ơn quý khách đã đến chung vui cùng gia đình";
+      const msgSize = nameSize * (has("stageMsg") && stage?.scene.big ? 0.92 : stage && (opts.stageSet ?? "tiec-cuoi") !== "tiec-cuoi" ? 0.64 : 0.48);
       ctx.font = nf.css(msgSize);
       const lines = wrap(ctx, text, maxW * 0.9);
       rows.push({
@@ -1277,6 +1376,17 @@ export function drawLed(ctx: CanvasRenderingContext2D, W: number, H: number, t: 
           ctx.font = nf.css(msgSize);
           ctx.fillStyle = ink.name;
           lines.forEach((ln, j) => ctx.fillText(ln, textCx, y - msgSize * 1.25 * (lines.length - 1 - j)));
+        },
+      });
+    }
+    if (has("stageSub") && stage?.scene.sub) {
+      const text = stage.scene.sub;
+      rows.push({
+        h: smallSize * 3,
+        draw: (y) => {
+          fitFont(ctx, text, subItalic, smallSize * 1.5, maxW);
+          ctx.fillStyle = ink.soft;
+          ctx.fillText(text, textCx, y);
         },
       });
     }
