@@ -316,7 +316,7 @@ function TemplatesPanel({ templates, value, onPick }: { templates: TplLite[]; va
                 >
                   <span className="relative block">
                     <TemplateThumb templateId={t.id} height={230} />
-                    <SeriesBadge t={t} className="absolute left-1.5 top-1.5 scale-90" />
+                    <SeriesBadge t={t} className="absolute left-1.5 top-1.5" />
                   </span>
                   <span className="block px-2.5 pb-2 pt-1.5">
                     <span className="flex items-center gap-1 text-[13px] font-semibold leading-tight">

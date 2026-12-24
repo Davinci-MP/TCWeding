@@ -68,4 +68,4 @@ export function normalizeSlide(raw: { text?: Partial<SlideText>; opts?: Partial<
 
 /** Ảnh mẫu (khi chưa có ảnh của hai bạn) và chú thích mẫu đi kèm. */
 export const SAMPLE_PHOTOS = SLIDE_DEMO_PHOTOS.slice(0, 6);
-export const SAMPLE_CAPTIONS = ["Ngày đầu gặp gỡ", "Mùa thu năm ấy", "Lời hứa bên hồ", "Chuyến đi đầu tiên", "Ngày anh ngỏ lời", "Và hôm nay"];
+export const SAMPLE_CAPTIONS = ["Ngày đầu gặp gỡ", "Mùa hoa năm ấy", "Buổi chụp nhiều tiếng cười", "Lời hứa bên cửa sổ", "Ngày anh ngỏ lời", "Và hôm nay"];

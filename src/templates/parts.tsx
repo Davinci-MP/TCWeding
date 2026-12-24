@@ -183,6 +183,17 @@ export function SectionTitle({
   const muted = light ? "opacity-75" : "text-[var(--muted)]";
   const accent = light ? "" : "text-[var(--primary)]";
 
+  // Signature: chỉ tiêu đề và lời dẫn, không nhãn phụ, không họa tiết
+  if (tpl.series === "signature")
+    return (
+      <Reveal className="mb-9 text-left @3xl:mb-14">
+        <h2 className="tpl-heading max-w-[16ch] text-[2.5rem] leading-[1.1] tracking-[-0.015em] @3xl:text-6xl" style={{ textWrap: "balance" }}>
+          {title}
+        </h2>
+        {intro && <p className={`mt-3 max-w-[34rem] text-[17px] leading-relaxed ${muted}`}>{intro}</p>}
+      </Reveal>
+    );
+
   if (tpl.layout === "editorial")
     return (
       <Reveal className="mb-12 grid gap-4 border-t border-current/20 pt-6 text-left @3xl:mb-16 @3xl:grid-cols-[1fr_2fr] @3xl:gap-10">
@@ -344,6 +355,12 @@ export function Section({
   const bg =
     tone === "surface" ? "bg-[var(--surface)]" : tone === "hero" ? "bg-[var(--hero-bg)] text-[var(--hero-text)]" : "";
   const inner = `relative mx-auto ${wide ? "max-w-6xl" : "max-w-4xl"}`;
+  if (useContext(TplContext)?.series === "signature")
+    return (
+      <section id={id} className={`relative scroll-mt-4 overflow-hidden px-6 py-16 @3xl:px-14 @3xl:py-28 ${bg} ${className}`}>
+        <div className={inner}>{children}</div>
+      </section>
+    );
   const pad = layout === "zen" ? "py-24 @3xl:py-40" : layout === "modern" ? "py-16 @3xl:py-24" : "py-20 @3xl:py-28";
   return (
     <section id={id} className={`relative scroll-mt-4 overflow-hidden px-5 ${pad} ${bg} ${className}`}>

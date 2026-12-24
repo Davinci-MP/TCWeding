@@ -25,10 +25,7 @@ export type TplLite = {
 export function SeriesBadge({ t, className = "" }: { t: Pick<TplLite, "series" | "interaction">; className?: string }) {
   if (t.series !== "signature") return null;
   return (
-    <span className={`pointer-events-none inline-flex items-center gap-1.5 rounded-full bg-[#1d1a17]/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#f1d58a] shadow backdrop-blur ${className}`}>
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-        <path d="M12 2l2.6 6.9L22 9.3l-5.6 4.7L18.2 22 12 17.8 5.8 22l1.8-8L2 9.3l7.4-.4z" />
-      </svg>
+    <span className={`pointer-events-none inline-flex rounded bg-[#1d1a17] px-1.5 py-0.5 text-[11px] font-medium text-white ${className}`}>
       Signature
     </span>
   );
@@ -57,7 +54,6 @@ export function TemplateCard({ t, onOpen, dark = false, height = 380 }: { t: Tpl
         <div className="transition duration-500 group-hover:scale-[1.02]">
           <TemplateThumb templateId={t.id} height={height} />
         </div>
-        <SeriesBadge t={t} className="absolute left-2 top-2" />
       </button>
       <button
         type="button"
@@ -70,12 +66,13 @@ export function TemplateCard({ t, onOpen, dark = false, height = 380 }: { t: Tpl
       </button>
       <div className="mt-3 flex items-baseline justify-between gap-2">
         <p className={`text-sm font-semibold tracking-wide ${dark ? "text-white" : "text-[#1d1a17]"}`}>{templateCode(t.id)}</p>
+        <SeriesBadge t={t} className={dark ? "bg-white/15" : ""} />
         {t.premium && <span className={`text-[11px] font-medium ${dark ? "text-[#d8cdbf]" : "text-[#7b2d26]"}`}>Premium</span>}
       </div>
       <p className={`mt-0.5 line-clamp-1 text-sm ${dark ? "text-white/60" : "text-zinc-600"}`}>
-        {t.series === "signature" ? "Signature" : t.category} · {t.name}
+        {t.series === "signature" ? t.name : `${t.category} · ${t.name}`}
       </p>
-      {t.interaction && <p className={`mt-0.5 text-xs font-medium ${dark ? "text-[#f1d58a]" : "text-[#7b2d26]"}`}>Tương tác: {t.interaction}</p>}
+      {t.interaction && <p className={`mt-0.5 text-xs font-medium ${dark ? "text-[#f1d58a]" : "text-[#7b2d26]"}`}>{t.interaction}</p>}
     </div>
   );
 }

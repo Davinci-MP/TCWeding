@@ -195,6 +195,12 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .tpl-sig-ring, .tpl-sig-shake, .tpl-sig-sway, .tpl-sig-ripple, .tpl-sig-nudge { animation: none; }
 }
+/* Signature: nhãn nhỏ trong các phần dùng chung (đếm ngược, biểu mẫu…) viết thường, không giãn chữ */
+.tpl-root[data-series="signature"] [class*="uppercase"][class*="tracking-[0."] {
+  letter-spacing: normal;
+  text-transform: none;
+  font-size: 15px;
+}
 /* Signature · Dấu Sáp Hẹn Ước: hai nửa dấu sáp tách ra rồi rơi */
 @keyframes tpl-sig-crack-l {
   to {

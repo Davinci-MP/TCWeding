@@ -62,7 +62,7 @@ export function SlideshowList() {
                   <span className="block px-4 py-3">
                     <span className="block font-semibold">
                       {tpl.name}
-                      {tpl.tag && <span className="ml-2 rounded-full bg-[#1d1a17] px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-[#f1d58a]">{tpl.tag}</span>}
+                      {tpl.tag && <span className="ml-2 rounded bg-[#1d1a17] px-1.5 py-0.5 align-middle text-[11px] font-medium text-white">{tpl.tag}</span>}
                     </span>
                     <span className="block truncate text-sm text-zinc-500">{tpl.note}</span>
                   </span>

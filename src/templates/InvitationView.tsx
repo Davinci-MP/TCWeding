@@ -110,7 +110,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
     <FramesContext.Provider value={data.frames ?? {}}>
     <ModeContext.Provider value={mode}>
     <TplContext.Provider value={tpl}>
-      <div ref={rootRef} style={style} data-text-scale={textScaled} data-gate={opened ? "open" : "closed"} className="tpl-root @container min-h-full overflow-x-clip bg-[var(--bg)] text-[var(--text)] antialiased">
+      <div ref={rootRef} style={style} data-text-scale={textScaled} data-series={tpl.series} data-gate={opened ? "open" : "closed"} className="tpl-root @container min-h-full overflow-x-clip bg-[var(--bg)] text-[var(--text)] antialiased">
         <link rel="stylesheet" href={fontUrl(tpl)} precedence="default" />
         {fieldFonts && <link rel="stylesheet" href={fieldFonts} precedence="default" />}
         {fieldCss && <style>{fieldCss}</style>}
@@ -146,8 +146,8 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
           <Hero tpl={tpl} data={data} guestName={guestName} />
         </div>
 
-        {/* Dải chữ chạy */}
-        <div className="border-y border-[var(--primary)]/20 py-4 text-[var(--primary)]">
+        {/* Dải chữ chạy (Signature không dùng) */}
+        {tpl.series !== "signature" && <div className="border-y border-[var(--primary)]/20 py-4 text-[var(--primary)]">
           <Marquee
             duration={36}
             staticContent={
@@ -171,7 +171,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
               </span>
             ))}
           </Marquee>
-        </div>
+        </div>}
 
         {s.quote && <QuoteSection {...P} />}
         {s.families && <Families {...P} />}
@@ -181,7 +181,7 @@ export function InvitationView({ templateId, data, slug, mode = "live", guestNam
         {s.schedule && <Schedule {...P} />}
         {s.story && <Story {...P} />}
 
-        <FeaturePhoto src={data.featurePhoto} position={data.photoPos.feature} title="Forever starts here" subtitle={date ? `${date.day} · ${date.month} · ${date.year}` : undefined} />
+        <FeaturePhoto plain={tpl.series === "signature"} src={data.featurePhoto} position={data.photoPos.feature} title="Forever starts here" subtitle={date ? `${date.day} · ${date.month} · ${date.year}` : undefined} />
 
         {s.gallery && data.gallery.length > 0 && (
           <Section id="album" wide>

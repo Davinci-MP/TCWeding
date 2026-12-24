@@ -11,7 +11,7 @@ const INNER_WIDTH = 400;
 
 /** Ảnh thu nhỏ chỉ rộng ~400px: đổi ảnh Unsplash 1200–1600px sang bản 480px (nhẹ hơn 5–10 lần). */
 function shrinkPhotos<T>(data: T): T {
-  return JSON.parse(JSON.stringify(data).replace(/(images\.unsplash\.com\/[^"]*?[?&]w=)\d+/g, "$1480")) as T;
+  return JSON.parse(JSON.stringify(data).replace(/(images\.unsplash\.com\/[^"]*?[?&]w=)\d+/g, "$1480").replace(/(\/demo\/[a-z-]+?)(-480)?\.webp/g, "$1-480.webp")) as T;
 }
 
 /**

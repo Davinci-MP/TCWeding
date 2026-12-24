@@ -103,9 +103,6 @@ function Gallery({ templates }: { templates: TplLite[] }) {
             </button>
             {signatureCount > 0 && (
               <button type="button" onClick={() => setFilter("sig")} aria-pressed={filter === "sig"} className={chip(filter === "sig")}>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                  <path d="M12 2l2.6 6.9L22 9.3l-5.6 4.7L18.2 22 12 17.8 5.8 22l1.8-8L2 9.3l7.4-.4z" />
-                </svg>
                 Signature ({signatureCount})
               </button>
             )}

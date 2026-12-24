@@ -26,6 +26,7 @@ export const FONTS: FontDef[] = [
   { name: "Bricolage Grotesque", kind: "sans", param: "Bricolage+Grotesque:opsz,wght@12..96,300..800", fallback: "sans-serif" },
   { name: "Space Grotesk", kind: "sans", param: "Space+Grotesk:wght@400;500;700", fallback: "sans-serif" },
   { name: "Unbounded", kind: "sans", param: "Unbounded:wght@400;700;900", fallback: "sans-serif" },
+  { name: "Oswald", kind: "sans", param: "Oswald:wght@300;500;700", fallback: "sans-serif" },
   // Viết tay / thư pháp — tên cô dâu chú rể
   { name: "Great Vibes", kind: "script", param: "Great+Vibes", fallback: "cursive" },
   { name: "Dancing Script", kind: "script", param: "Dancing+Script:wght@500;700", fallback: "cursive" },
