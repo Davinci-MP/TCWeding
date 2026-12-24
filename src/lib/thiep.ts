@@ -1,7 +1,7 @@
 // Luồng khách chọn mẫu & điền thông tin làm thiệp ở /thiep (không cần tài khoản).
 // Dùng được cả client lẫn server.
 
-import { DEMO_COUPLE, DEMO_PHOTOS, EFFECT_LABELS, SECTION_LABELS, defaultInvitationData, demoInvitationData, uid, unsplash, youtubeId, type EffectKind, type InvitationData, type SectionKey } from "@/lib/invitation";
+import { DEMO_COUPLE, EFFECT_LABELS, SECTION_LABELS, defaultInvitationData, demoInvitationData, demoPhoto, uid, youtubeId, type EffectKind, type InvitationData, type SectionKey } from "@/lib/invitation";
 import { findBank } from "@/lib/vnBanks";
 import { cleanFrame, isDefaultFrame, type FrameMap } from "@/lib/imageFrame";
 import { lunarText } from "@/lib/lunar";
@@ -392,7 +392,7 @@ export function draftToInvitationData(d: ThiepDraft, opts: { demoPhotos?: boolea
   return data;
 }
 
-const DEMO_GALLERY = (["coupleClose", "coupleField", "coupleLaugh", "coupleVeilKiss", "coupleSunset", "rings", "coupleHill", "bouquet"] as const).map((k) => unsplash(DEMO_PHOTOS[k], 1200));
+const DEMO_GALLERY = (["villa", "flowers", "aodaiLaugh", "window", "handKiss", "car", "rotunda", "brideFlowers"] as const).map((k) => demoPhoto(k, 1200));
 
 /** Tóm tắt các mục không nằm trong dữ liệu thiệp, để admin đọc trong đơn. */
 export function draftExtras(d: ThiepDraft, musicLabel: string, slideshowLabel: string) {
@@ -485,5 +485,5 @@ export const getSlideStyle = (id: string) => SLIDE_STYLES.find((s) => s.id === i
 
 /** Ảnh minh hoạ cho xem trước slideshow (12 cảnh = mở đầu + 10 ảnh + kết). */
 export const SLIDE_DEMO_PHOTOS = (
-  ["coupleClose", "coupleField", "coupleLaugh", "coupleVeilKiss", "coupleSunset", "coupleHill", "coupleWalk", "coupleBeach", "coupleForehead", "coupleDance"] as const
-).map((k) => unsplash(DEMO_PHOTOS[k], 1280));
+  ["villa", "flowers", "aodaiLaugh", "window", "handKiss", "veil", "jackets", "kissCar", "chandelierKiss", "motion"] as const
+).map((k) => demoPhoto(k, 1280));

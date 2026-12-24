@@ -42,7 +42,7 @@ export function SlideshowShowcase() {
                 </Link>
                 <p className="mt-3 font-semibold">
                   {t.name}
-                  {t.tag && <span className="ml-2 rounded-full bg-[#f1d58a] px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-[#1d1a17]">{t.tag}</span>}
+                  {t.tag && <span className="ml-2 rounded bg-[#f1d58a] px-1.5 py-0.5 align-middle text-[11px] font-medium text-[#1d1a17]">{t.tag}</span>}
                 </p>
                 <p className="text-sm text-white/60">{t.note}</p>
                 <div className="mt-3 flex flex-wrap gap-2">

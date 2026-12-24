@@ -240,45 +240,38 @@ export function parseInvitationData(json: string | null | undefined): Invitation
 }
 
 /* ------------------------------------------------------------------ */
-/* Ảnh demo: Unsplash (giấy phép Unsplash, dùng miễn phí)              */
+/* Ảnh mẫu: public/demo, mỗi ảnh có bản lớn (1600) và bản nhỏ (480)     */
 /* ------------------------------------------------------------------ */
-export const unsplash = (id: string, w = 1200) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=75`;
+export const demoPhoto = (key: DemoPhotoKey, w = 1200) => `/demo/${DEMO_PHOTOS[key]}${w <= 480 ? "-480" : ""}.webp`;
 
 export const DEMO_PHOTOS = {
-  coupleClose: "1652494268816-8e3d0282cf2f",
-  coupleLaugh: "1591164473007-703c2c1c4905",
-  coupleBlue: "1532107240529-37e00566655d",
-  coupleVeilKiss: "1606216794079-73f85bbd57d5",
-  coupleField: "1546032996-6dfacbacbf3f",
-  coupleHill: "1532712938310-34cb3982ef74",
-  coupleVineyard: "1779475501433-69a3a0b310f8",
-  coupleForest: "1769540209843-c1e6a462b9d3",
-  coupleCastle: "1550784718-990c6de52adf",
-  coupleEstate: "1775126964671-43b4c1a1c5ce",
-  coupleHallway: "1757647630063-dd5cd82271f3",
-  coupleWalk: "1775126964334-93899cb3725a",
-  coupleForehead: "1596457221755-b96bc3a6df18",
-  coupleSunset: "1551198643-b2a9ed2e3236",
-  coupleBeach: "1648526593789-0f4111100931",
-  coupleCanoe: "1558599308-acc9feb34773",
-  coupleBW: "1460978812857-470ed1c77af0",
-  coupleDance: "1660227767957-3ecc696e0dec",
-  brideSea: "1701266109883-7f0e76a75b64",
-  brideBlossom: "1670972027764-3f2a63066d59",
-  brideLetter: "1731994710363-4bfb946ce10c",
-  handsHold: "1561287495-a3fe1fd28504",
-  rings: "1684244276932-6ae853774c4d",
-  ringsCard: "1783818412147-fc24a0d05830",
-  table: "1767050241759-a35754ea2471",
-  placeSetting: "1767050362923-79ff3b7971dc",
-  bouquet: "1731994710373-849feb905390",
-  shoes: "1721176411936-a28a77f75896",
-  lace: "1525169087805-031a4da0623c",
+  car: "car",
+  kissCar: "kiss-car",
+  roadster: "roadster",
+  blur: "blur",
+  veil: "veil",
+  flowers: "flowers",
+  chandelierKiss: "chandelier-kiss",
+  stairs: "stairs",
+  villaKiss: "villa-kiss",
+  brideProfile: "bride-profile",
+  aodaiLaugh: "aodai-laugh",
+  rotunda: "rotunda",
+  window: "window",
+  brideFlowers: "bride-flowers",
+  brideFull: "bride-full",
+  handKiss: "hand-kiss",
+  shades: "shades",
+  motion: "motion",
+  gallery: "gallery",
+  jackets: "jackets",
+  tiles: "tiles",
+  villa: "villa",
+  groom: "groom",
 } as const;
 
 export type DemoPhotoKey = keyof typeof DEMO_PHOTOS;
-const P = (k: DemoPhotoKey, w?: number) => unsplash(DEMO_PHOTOS[k], w);
+const P = demoPhoto;
 
 /**
  * Tên demo dùng chung cho MỌI mẫu thiệp (ảnh xem thử, bản demo, slideshow, bản giới thiệu, mẫu thêm sau này).
@@ -295,7 +288,7 @@ export const DEMO_COUPLE = {
 } as const;
 
 /** Dữ liệu mẫu để xem trước các mẫu thiệp. `cover` cho phép mỗi mẫu dùng ảnh bìa riêng. */
-export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): InvitationData {
+export function demoInvitationData(cover: DemoPhotoKey = "villa"): InvitationData {
   const d = defaultInvitationData();
   return {
     ...d,
@@ -306,7 +299,7 @@ export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): Invitat
       mother: "Bà Trần Thị Lan",
       address: "Phường Ngọc Hà, Ba Đình, Hà Nội",
       bio: "Kỹ sư phần mềm, nghiện cà phê phin buổi sáng và những chuyến đi không định trước.",
-      photo: P("coupleLaugh", 800),
+      photo: P("groom", 800),
     },
     bride: {
       name: DEMO_COUPLE.bride,
@@ -315,7 +308,7 @@ export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): Invitat
       mother: "Bà Phạm Thị Mai",
       address: "Phường Hàng Bạc, Hoàn Kiếm, Hà Nội",
       bio: "Cô giáo dạy văn, thích hoa cúc hoạ mi, mèo mướp và những bức thư viết tay.",
-      photo: P("brideSea", 800),
+      photo: P("brideProfile", 800),
     },
     weddingDate: "2027-01-16T11:00",
     headline: "Save the Date",
@@ -331,7 +324,7 @@ export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): Invitat
         id: "e1",
         title: "Lễ Vu Quy",
         date: "2027-01-16T08:00",
-        lunarDate: "Nhằm ngày 08 tháng Chạp năm Bính Ngọ",
+        lunarDate: "Nhằm ngày 09 tháng Chạp năm Bính Ngọ",
         venue: "Tư gia nhà gái",
         address: "12 Hàng Bạc, Hoàn Kiếm, Hà Nội",
         mapUrl: "",
@@ -340,7 +333,7 @@ export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): Invitat
         id: "e2",
         title: "Tiệc Cưới",
         date: "2027-01-16T11:00",
-        lunarDate: "Nhằm ngày 08 tháng Chạp năm Bính Ngọ",
+        lunarDate: "Nhằm ngày 09 tháng Chạp năm Bính Ngọ",
         venue: "Sảnh Hoa Sen · Trung tâm Tiệc cưới Lotus",
         address: "88 Láng Hạ, Đống Đa, Hà Nội",
         mapUrl: "",
@@ -357,28 +350,28 @@ export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): Invitat
         id: "s1",
         date: "Tháng 9 · 2019",
         title: "Lần đầu gặp gỡ",
-        content: "Một buổi chiều mưa ở thư viện Quốc gia, hai người cùng với tay lấy một cuốn sách. Anh nhường, em cười — và thế là bắt đầu.",
-        photo: P("brideLetter", 900),
+        content: "Một buổi chiều ở triển lãm ảnh Hà Nội xưa, hai người dừng lại trước cùng một bức. Anh hỏi em thích ảnh nào, rồi đứng nói chuyện đến lúc đóng cửa.",
+        photo: P("gallery", 900),
       },
       {
         id: "s2",
         date: "Tháng 2 · 2022",
         title: "Những chuyến đi",
-        content: "Từ hồ Tây đến Hội An, từ Mộc Châu mùa mận nở đến Phú Quốc nắng gắt — chúng mình học cách yêu nhau qua từng chặng đường.",
-        photo: P("coupleCanoe", 900),
+        content: "Hồ Tây, Hội An, Mộc Châu mùa mận nở, Phú Quốc nắng gắt. Đi đâu anh cũng lái xe, em chọn nhạc.",
+        photo: P("shades", 900),
       },
       {
         id: "s3",
         date: "Tháng 6 · 2026",
         title: "Lời cầu hôn",
-        content: "Dưới bầu trời Đà Lạt lất phất sương, anh quỳ xuống với chiếc nhẫn giấu trong hộp bánh. Em đã nói: “Có”.",
-        photo: P("rings", 900),
+        content: "Anh cúi xuống hôn tay em và hỏi câu đã tập cả tuần. Em nói: “Có”.",
+        photo: P("handKiss", 900),
       },
     ],
     gallery: (
-      ["coupleVeilKiss", "coupleField", "brideBlossom", "coupleVineyard", "coupleHallway", "coupleForest", "handsHold", "coupleCastle", "coupleDance", "coupleBW", "bouquet", "coupleSunset"] as DemoPhotoKey[]
+      ["window", "flowers", "brideFlowers", "car", "brideFull", "roadster", "tiles", "villaKiss", "chandelierKiss", "jackets", "motion", "handKiss"] as DemoPhotoKey[]
     ).map((k) => P(k, 1000)),
-    featurePhoto: P("coupleWalk", 1800),
+    featurePhoto: P("kissCar", 1800),
     videoUrl: "",
     dressCode: {
       note: "Khách mời vui lòng chọn trang phục tông pastel nhẹ nhàng để cùng tạo nên những bức ảnh thật đẹp.",
@@ -393,7 +386,7 @@ export function demoInvitationData(cover: DemoPhotoKey = "coupleClose"): Invitat
       { id: "b1", label: "Mừng cưới chú rể", bankCode: "VCB", bankName: "Vietcombank", accountNumber: "0123456789", accountName: DEMO_COUPLE.groomAccount, qrImage: "" },
       { id: "b2", label: "Mừng cưới cô dâu", bankCode: "TCB", bankName: "Techcombank", accountNumber: "1903456789", accountName: DEMO_COUPLE.brideAccount, qrImage: "" },
     ],
-    thankYouPhoto: P("coupleSunset", 1600),
+    thankYouPhoto: P("veil", 1600),
     closingText: "Sự hiện diện của bạn là món quà ý nghĩa nhất với chúng mình. Hẹn gặp bạn trong ngày vui!",
   };
 }

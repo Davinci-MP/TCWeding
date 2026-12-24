@@ -21,9 +21,12 @@ export type SlideLook = {
   grain: number;
   /** Màu vệt sáng lúc chuyển cảnh (không có = không dùng). */
   leak?: string;
+  /** Bảng màu riêng của dòng Signature: không dùng khi tự chọn phong cách theo màu thiệp. */
+  signature?: boolean;
 };
 
 const serif = (n: string) => `'${n}', serif`;
+const sans = (n: string) => `'${n}', sans-serif`;
 const cursive = (n: string) => `'${n}', cursive`;
 
 export const SLIDE_LOOKS: SlideLook[] = [
@@ -41,6 +44,16 @@ export const SLIDE_LOOKS: SlideLook[] = [
   { id: "o-liu-kem", name: "Ô liu & kem", bg: "#2b3123", text: "#ece6d2", accent: "#b9a56e", heading: serif("Lora"), script: cursive("Great Vibes"), light: false, grade: "sepia(.12) saturate(.88) contrast(1.04)", grain: 0.5 },
   { id: "son-mai", name: "Song Hỷ sơn mài", bg: "#6e1414", text: "#f3dca0", accent: "#d9b45a", heading: serif("Playfair Display"), script: cursive("Great Vibes"), light: false, grade: "saturate(.95) contrast(1.05)", grain: 0.4, leak: "rgba(255,190,110,.5)" },
   { id: "hoang-hon-phim", name: "Hoàng hôn phim", bg: "#281b16", text: "#f4e6d6", accent: "#d9a07a", heading: serif("Lora"), script: cursive("Alex Brush"), light: false, grade: "sepia(.25) saturate(1.02) contrast(1.05)", grain: 0.6, leak: "rgba(255,160,100,.55)" },
+  // Signature: màu phẳng, chữ in, không dùng vàng ánh kim
+  { id: "giay-trang", name: "Giấy trắng", bg: "#f4f4f2", text: "#17181a", accent: "#b3261e", heading: serif("Noto Serif Display"), script: cursive("Allura"), light: true, grade: "contrast(1.03)", grain: 0, signature: true },
+  { id: "den-phim", name: "Đen phim", bg: "#161514", text: "#f3f1ec", accent: "#e0a458", heading: sans("Bricolage Grotesque"), script: cursive("Allura"), light: false, grade: "saturate(.94) contrast(1.05)", grain: 0, signature: true },
+  { id: "xanh-coban", name: "Xanh côban", bg: "#20389c", text: "#ffffff", accent: "#ffc94d", heading: sans("Bricolage Grotesque"), script: cursive("Allura"), light: false, grade: "contrast(1.03)", grain: 0, signature: true },
+  { id: "xanh-reu", name: "Xanh rêu", bg: "#1f3d33", text: "#f2f4ee", accent: "#e8b7a0", heading: serif("Prata"), script: cursive("Allura"), light: false, grade: "saturate(.94) contrast(1.03)", grain: 0, signature: true },
+  { id: "xam-troi", name: "Xám trời", bg: "#d5dde3", text: "#18242e", accent: "#1f5673", heading: serif("Fraunces"), script: cursive("Allura"), light: true, grade: "saturate(.95) contrast(1.02)", grain: 0, signature: true },
+  { id: "hong-dao", name: "Hồng đào", bg: "#efc6bb", text: "#431a1a", accent: "#9a2b2b", heading: serif("Fraunces"), script: cursive("Allura"), light: true, grade: "contrast(1.02)", grain: 0, signature: true },
+  { id: "do-man", name: "Đỏ mận", bg: "#5c1626", text: "#fbeee6", accent: "#f0b8a8", heading: serif("Noto Serif Display"), script: cursive("Allura"), light: false, grade: "contrast(1.03)", grain: 0, signature: true },
+  { id: "vang-nghe", name: "Vàng nghệ", bg: "#e9b44c", text: "#2a1c0b", accent: "#8f2413", heading: sans("Bricolage Grotesque"), script: cursive("Allura"), light: true, grade: "contrast(1.03)", grain: 0, signature: true },
+  { id: "ap-phich", name: "Áp phích", bg: "#101418", text: "#ffffff", accent: "#ff6b4a", heading: sans("Oswald"), script: cursive("Allura"), light: false, grade: "saturate(.92) contrast(1.08)", grain: 0, signature: true },
 ];
 
 export const getSlideLook = (id: string) => SLIDE_LOOKS.find((l) => l.id === id) ?? SLIDE_LOOKS[0];
@@ -68,7 +81,7 @@ function hsl(hex: string) {
  */
 export function nearestLook(heroBg: string, primary: string) {
   const dark = hsl(heroBg).l < 0.5;
-  const pool = SLIDE_LOOKS.filter((x) => x.light === !dark);
+  const pool = SLIDE_LOOKS.filter((x) => !x.signature && x.light === !dark);
   const p = hsl(primary);
   const bgHsl = hsl(heroBg);
   // Nền đầu thiệp đậm màu (đỏ, xanh…) thì lấy sắc độ của nền; nền gần trắng/đen thì lấy của màu chủ đạo

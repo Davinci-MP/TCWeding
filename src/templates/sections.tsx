@@ -10,11 +10,16 @@ import { F, formatDate, Frame, Img, OrnamentMark, Section, SectionTitle } from "
 import { JournalCouple, JournalEvents, JournalStory, LuxeCouple, LuxeEvents, LuxeStory, ModernCouple, ModernEvents, ModernStory, ZenCouple, ZenEvents, ZenStory } from "./layouts2";
 import { EditorialCouple, EditorialEvents, EditorialStory, HeritageCouple, HeritageEvents, HeritageStory, RomanticCouple, RomanticEvents, RomanticStory } from "./layouts";
 
+import { SigCalendar, SigCouple, SigEvents, SigFamilies, SigQuote, SigSchedule, SigStory, SigThanks } from "./signatureBody";
+
 type P = { tpl: TemplateDef; data: InvitationData };
+
+const isSig = (t: TemplateDef) => t.series === "signature";
 
 /* ---------------- Trích dẫn ---------------- */
 export function QuoteSection({ tpl, data }: P) {
   if (!data.quote.text) return null;
+  if (isSig(tpl)) return <SigQuote tpl={tpl} data={data} />;
   return (
     <Section className="!py-20">
       <Reveal variant="blur" className="mx-auto max-w-2xl text-center">
@@ -33,6 +38,7 @@ export function QuoteSection({ tpl, data }: P) {
 
 /* ---------------- Gia đình hai họ (lời báo hỷ trang trọng) ---------------- */
 export function Families({ tpl, data }: P) {
+  if (isSig(tpl)) return <SigFamilies tpl={tpl} data={data} />;
   const sides = [
     { label: "Nhà trai", p: data.groom },
     { label: "Nhà gái", p: data.bride },
@@ -99,6 +105,7 @@ function ClassicCouple({ tpl, data }: P) {
 
 /* ---------------- Lịch tháng + đếm ngược ---------------- */
 export function CalendarSection({ tpl, data }: P) {
+  if (isSig(tpl)) return <SigCalendar tpl={tpl} data={data} />;
   const date = formatDate(data.weddingDate);
   if (!date) return null;
   const y = date.date.getFullYear();
@@ -215,6 +222,7 @@ function ClassicEvents({ tpl, data }: P) {
 
 /* ---------------- Lịch trình ngày cưới (là chuỗi thời gian thật nên dùng mốc giờ) ---------------- */
 export function Schedule({ tpl, data }: P) {
+  if (isSig(tpl)) return <SigSchedule tpl={tpl} data={data} />;
   if (!data.schedule.length) return null;
   return (
     <Section tone="surface" id="lich-trinh">
@@ -268,8 +276,17 @@ function ClassicStory({ tpl, data }: P) {
 }
 
 /* ---------------- Ảnh tràn màn hình (parallax) ---------------- */
-export function FeaturePhoto({ src, title, subtitle, position }: { src: string; title: string; subtitle?: string; position?: string }) {
+export function FeaturePhoto({ src, title, subtitle, position, plain }: { src: string; title: string; subtitle?: string; position?: string; plain?: boolean }) {
   if (!src) return null;
+  // Signature: để tấm ảnh tự nói, không chữ, không lớp phủ tối
+  if (plain)
+    return (
+      <section className="relative h-[78svh] overflow-hidden" aria-label="Ảnh cưới">
+        <Parallax speed={0.18} className="absolute inset-0">
+          <Img src={src} alt="Ảnh cưới" className="h-full w-full" position={position} fk="feature" />
+        </Parallax>
+      </section>
+    );
   return (
     <section className="relative flex h-[78svh] items-center justify-center overflow-hidden text-center text-white" aria-label={title}>
       <Parallax speed={0.18} className="absolute inset-0">
@@ -332,7 +349,8 @@ export function DressCode({ tpl, data }: P) {
 }
 
 /* ---------------- Lời cảm ơn ---------------- */
-export function ThankYou({ data, monogram }: P & { monogram: string }) {
+export function ThankYou({ tpl, data, monogram }: P & { monogram: string }) {
+  if (isSig(tpl)) return <SigThanks tpl={tpl} data={data} />;
   const src = data.thankYouPhoto || data.coverPhoto;
   const pos = data.thankYouPhoto ? data.photoPos.thanks : data.photoPos.cover;
   return (
@@ -357,14 +375,17 @@ export function ThankYou({ data, monogram }: P & { monogram: string }) {
 
 /* ---------------- Chọn biến thể theo hệ bố cục của mẫu ---------------- */
 export function Couple(p: P) {
+  if (isSig(p.tpl)) return <SigCouple {...p} />;
   const C = { classic: ClassicCouple, editorial: EditorialCouple, romantic: RomanticCouple, heritage: HeritageCouple, luxe: LuxeCouple, modern: ModernCouple, journal: JournalCouple, zen: ZenCouple }[p.tpl.layout];
   return <C {...p} />;
 }
 export function Events(p: P) {
+  if (isSig(p.tpl)) return <SigEvents {...p} />;
   const C = { classic: ClassicEvents, editorial: EditorialEvents, romantic: RomanticEvents, heritage: HeritageEvents, luxe: LuxeEvents, modern: ModernEvents, journal: JournalEvents, zen: ZenEvents }[p.tpl.layout];
   return <C {...p} />;
 }
 export function Story(p: P) {
+  if (isSig(p.tpl)) return <SigStory {...p} />;
   const C = { classic: ClassicStory, editorial: EditorialStory, romantic: RomanticStory, heritage: HeritageStory, luxe: LuxeStory, modern: ModernStory, journal: JournalStory, zen: ZenStory }[p.tpl.layout];
   return <C {...p} />;
 }

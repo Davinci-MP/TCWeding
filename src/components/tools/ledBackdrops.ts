@@ -19,10 +19,10 @@ export const LED_BACKDROPS: Record<LedBackdrop, { name: string; note: string; da
   nightsky: { name: "Trời sao", note: "Trời đêm dày sao, viền kim tuyến, sao băng", dark: true },
   meteor: { name: "Sao băng", note: "Sao băng rơi xuống đĩa ngân hà phát sáng", dark: true },
   silk: { name: "Lụa satin", note: "Lụa gợn sóng, bóng như satin thật", dark: false },
-  lotus: { name: "Đầm sen", note: "Trăng rằm, núi xa, sen nở trên mặt nước", dark: true, floor: 0.2 },
-  beams: { name: "Đèn sân khấu", note: "Đèn quét, quả cầu gương, khán giả", dark: true, floor: 0.08 },
-  lanterns: { name: "Phố đèn lồng", note: "Phố cổ bên sông, đèn trời bay lên", dark: true, floor: 0.2 },
-  garden: { name: "Lễ đường hoa", note: "Vòm hoa, tia nắng, cánh hoa rơi", dark: false },
+  lotus: { name: "Trăng rằm", note: "Vầng trăng lớn nhô lên từ chân màn", dark: true },
+  beams: { name: "Đèn sân khấu", note: "Ba luồng sáng rộng quét chậm", dark: true },
+  lanterns: { name: "Đèn lồng", note: "Đèn lồng lớn đung đưa hai bên", dark: true },
+  garden: { name: "Hoa giấy", note: "Hoa cắt giấy cỡ lớn ở góc màn", dark: false },
 };
 
 export type Tone = {

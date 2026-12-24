@@ -1,10 +1,10 @@
 "use client";
 
-import { DEMO_COUPLE, DEMO_PHOTOS, unsplash } from "@/lib/invitation";
+import { DEMO_COUPLE, demoPhoto } from "@/lib/invitation";
 import { DEFAULT_OPTIONS, LED_PRESETS, LED_SIZES, type LedData, type LedOptions, type LedRatio } from "./ledScenes";
 
 export const MAX_PHOTOS = 12;
-export const SAMPLE_PHOTOS = (["coupleClose", "coupleSunset", "coupleVeilKiss", "coupleField"] as const).map((k) => unsplash(DEMO_PHOTOS[k], 1600));
+export const SAMPLE_PHOTOS = (["window", "handKiss", "flowers", "kissCar"] as const).map((k) => demoPhoto(k, 1600));
 export const EYEBROWS = ["Lễ Thành Hôn", "Lễ Vu Quy", "Tiệc Cưới", "Lễ Báo Hỷ", "Welcome to our wedding"];
 
 export const DEFAULT_DATA: LedData = {

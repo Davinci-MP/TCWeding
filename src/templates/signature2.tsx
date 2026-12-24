@@ -6,16 +6,17 @@
  *  - chat    (Cuộc Gọi Hạnh Phúc):   nghe cuộc gọi mời cưới, thiệp là đoạn tin nhắn
  *  - lantern (Phố Đèn Lồng):         thắp từng chiếc đèn lồng
  *  - puzzle  (Mảnh Ghép Cuối):       đặt mảnh ghép còn thiếu vào ảnh cưới
- *  - museum  (Phòng Tranh):          kéo dây bật đèn rọi tranh
- *  - slate   (Cảnh Một):             đập clapper mở màn
+ *  - museum  (Phòng Tranh):          bật đèn phòng tranh
+ *  - slate   (Cảnh Một):             áp phích phim, đập bảng quay để mở
  * Mọi màn mở đều chạm / bấm phím được, thao tác kéo chỉ là cách làm thêm.
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { InvitationData } from "@/lib/invitation";
+import { canChiYear, MONTH_NAMES as LUNAR_MONTHS, solarToLunar } from "@/lib/lunar";
 import { Icon } from "./icons";
 import { useMode } from "./motion";
 import { F, formatDate, Img } from "./parts";
-import { Cue, d, H, lunarOf, mainEvent, names, placeOf, type SigProps } from "./signatureShared";
+import { d, H, lunarOf, mainEvent, names, parentsOf, type SigProps } from "./signatureShared";
 
 type GateProps = { data: InvitationData; guestName?: string; opening: boolean; onOpen: () => void };
 
@@ -24,91 +25,77 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-4 focus-visible:rin
 const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
 /* =====================================================================
- * Lịch Bloc
+ * Lịch Bloc: cuốn lịch treo trên tường vàng, ảnh cưới là tấm bìa lịch
  * ===================================================================== */
 
-/** Một tờ lịch bloc: tháng năm, số ngày lớn, thứ, dòng dưới. Chủ nhật in đỏ như lịch thật. */
-function BlocPage({ date, children, big = "8.5rem" }: { date: Date; children?: ReactNode; big?: string }) {
-  const f = formatDate(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T12:00`)!;
-  const ink = date.getDay() === 0 ? "#b8182b" : "#1f5a3c";
+const INK = "#1d2420";
+const inkOf = (date: Date) => (date.getDay() === 0 ? "#c0202e" : "#14563a");
+
+/** Một tờ lịch bloc: tháng năm, số ngày lớn, thứ; dưới là cột ngày âm như lịch thật. */
+function BlocPage({ date, children, big = "9.5rem" }: { date: Date; children?: ReactNode; big?: string }) {
+  const ink = inkOf(date);
+  const lunar = solarToLunar(date.getDate(), date.getMonth() + 1, date.getFullYear());
   return (
-    <div className="flex h-full flex-col items-center bg-[#fffdf7] px-5 pb-5 pt-4 text-center text-[#2a211b]">
-      <div className="flex w-full items-baseline justify-between border-b border-[#2a211b]/25 pb-2 text-[13px] font-semibold uppercase tracking-[0.08em]">
+    <div className="flex h-full flex-col bg-white px-5 pb-4 pt-3 text-center" style={{ color: INK }}>
+      <div className="flex items-baseline justify-between text-[17px] font-semibold" style={{ color: ink }}>
         <span>Tháng {date.getMonth() + 1}</span>
-        <span>{date.getFullYear()}</span>
+        <span className="tabular-nums">{date.getFullYear()}</span>
       </div>
-      <p className="tpl-heading mt-3 leading-[0.92] tabular-nums" style={{ color: ink, fontSize: big }}>
+      <p className="tpl-heading mt-1 leading-[0.95] tabular-nums tracking-[-0.03em]" style={{ color: ink, fontSize: big }}>
         {date.getDate()}
       </p>
-      <p className="mt-2 text-lg font-bold uppercase tracking-[0.12em]" style={{ color: ink }}>
-        {f.weekday}
+      <p className="mt-1 text-[1.35rem] font-semibold" style={{ color: ink }}>
+        {WEEKDAY[date.getDay()]}
       </p>
+      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-t pt-3 text-[15px] leading-snug" style={{ borderColor: `${INK}40` }}>
+        <span className="text-right">Tháng {LUNAR_MONTHS[lunar.month]}</span>
+        <span className="tpl-heading text-[2.1rem] leading-none tabular-nums">{lunar.day}</span>
+        <span className="text-left">Năm {canChiYear(lunar.year)}</span>
+      </div>
       {children}
     </div>
   );
 }
 
-/** Đai kim loại và lỗ treo của cuốn lịch. */
+const WEEKDAY = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+const PAPER_SHADOW = "shadow-[8px_14px_22px_-8px_rgba(74,46,6,.5)]";
+
+/** Gáy lịch: dải bìa đỏ dập ghim. */
 function BlocClip() {
   return (
-    <div className="relative z-10 flex h-9 items-center justify-center gap-24 rounded-t-md bg-gradient-to-b from-[#d2293c] to-[#9d1222] shadow-[inset_0_-3px_0_rgba(0,0,0,.2)]" aria-hidden>
-      <span className="h-3 w-3 rounded-full bg-black/45" />
-      <span className="h-3 w-3 rounded-full bg-black/45" />
+    <div className="relative z-10 flex h-6 items-center justify-around bg-[#c0202e] px-10" aria-hidden>
+      <span className="h-[3px] w-7 rounded-full bg-[#e9e4dc]" />
+      <span className="h-[3px] w-7 rounded-full bg-[#e9e4dc]" />
     </div>
   );
 }
-
-const WALL: CSSProperties = { backgroundImage: "radial-gradient(110% 70% at 50% 15%, rgba(255,255,255,.16), transparent 65%)" };
 
 export function BlocHero({ data, guestName }: SigProps) {
   const date = formatDate(data.weddingDate);
   const [g, b] = names(data);
   const ev = mainEvent(data);
-  const lunar = lunarOf(data);
   return (
-    <header className={`relative flex ${H} flex-col items-center justify-center overflow-hidden bg-[var(--hero-bg)] px-5 py-14 text-[var(--hero-text)]`} style={WALL}>
-      <span className="absolute left-1/2 top-0 h-14 w-px bg-white/40" aria-hidden />
-      <article className="tpl-rise relative w-full max-w-[21rem] shadow-[0_34px_60px_-26px_rgba(0,0,0,.6)]">
-        {/* Tấm bìa treo: ảnh cưới phía trên, cuốn lịch phía dưới như lịch bloc đại */}
-        <div className="overflow-hidden rounded-t-lg bg-[#8f1020]">
-          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[4/3] w-full" />
-          <h1 className="tpl-heading px-4 py-4 text-center text-[1.75rem] leading-tight text-[#ffe9b8]">
+    <header className={`relative flex ${H} flex-col items-center justify-center bg-[var(--hero-bg)] px-6 pb-12 pt-10 text-[var(--hero-text)]`}>
+      <article className={`tpl-rise relative w-full max-w-[23rem] ${PAPER_SHADOW}`}>
+        <span className="absolute -top-2 left-1/2 z-10 h-4 w-4 -translate-x-1/2 rounded-full bg-[#4a4a46]" aria-hidden />
+        <div className="bg-white">
+          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-square w-full" />
+          <h1 className="tpl-heading px-4 pb-4 pt-3 text-center text-[2rem] leading-[1.1] text-[#c0202e]">
             <F f="groom.name">{g}</F> &amp; <F f="bride.name">{b}</F>
           </h1>
         </div>
         <BlocClip />
-        {date ? (
-          <BlocPage date={date.date}>
-            <div className="mt-4 grid w-full grid-cols-2 border-y border-[#2a211b]/25 text-sm">
-              <div className="border-r border-[#2a211b]/25 px-2 py-3">
-                <p className="text-xs text-[#6d6054]">Giờ lành</p>
-                <p className="text-base font-bold">{date.time}</p>
-              </div>
-              <div className="px-2 py-3">
-                <p className="text-xs text-[#6d6054]">Việc nên làm</p>
-                <p className="text-base font-bold">Cưới</p>
-              </div>
-            </div>
-            {lunar && <p className="mt-3 text-[15px] font-semibold leading-snug">{lunar}</p>}
-            {ev?.venue && <p className="mt-1 text-sm text-[#6d6054]">{ev.venue}</p>}
-          </BlocPage>
-        ) : (
-          <div className="bg-[#fffdf7] px-5 py-12 text-center text-[#2a211b]">Ngày cưới sẽ được báo sau</div>
-        )}
+        {date ? <BlocPage date={date.date} /> : <div className="bg-white px-5 py-12 text-center text-[17px]" style={{ color: INK }}>Ngày cưới sẽ báo sau</div>}
         {/* Mép các tờ còn lại */}
-        <span className="block h-1 border-b border-[#2a211b]/20 bg-[#f4eddc]" aria-hidden />
-        <span className="mx-0.5 block h-1 border-b border-[#2a211b]/20 bg-[#eae1cb]" aria-hidden />
+        <span className="block h-[3px] border-t border-[#1d2420]/25 bg-[#f1f1ee]" aria-hidden />
+        <span className="block h-[3px] border-t border-[#1d2420]/25 bg-[#e4e4e0]" aria-hidden />
       </article>
-      <p className="tpl-rise mt-8 text-center text-sm" style={d(400)}>
-        <F f="headline">{data.headline}</F>
-      </p>
-      {guestName && (
-        <p className="tpl-rise mt-2 text-center" style={d(520)}>
-          Kính mời <span className="font-bold">{guestName}</span>
+      <div className="tpl-rise mt-9 w-full max-w-[23rem] text-center text-[17px] leading-relaxed" style={d(240)}>
+        <p>
+          <F f="headline">{data.headline}</F>
         </p>
-      )}
-      <div className="mt-6">
-        <Cue light />
+        {(date || ev?.venue) && <p className="font-semibold">{[date?.time, ev?.venue].filter(Boolean).join(", ")}</p>}
+        {guestName && <p className="mt-2">Kính mời {guestName}</p>}
       </div>
     </header>
   );
@@ -128,42 +115,40 @@ export function BlocGate({ data, opening, onOpen }: GateProps) {
   };
   const left = total - torn;
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-[var(--hero-bg)] px-6 text-[var(--hero-text)]" style={WALL}>
-      <p className="tpl-heading mb-6 text-center text-2xl">
-        {g} &amp; {b}
-      </p>
-      <button type="button" onClick={tear} aria-label={left > 0 ? `Xé tờ lịch, còn ${left} ngày tới ngày cưới` : "Đã tới ngày cưới"} className={`relative w-full max-w-[17rem] cursor-pointer rounded-md ${FOCUS}`}>
+    <div className="flex h-full flex-col items-center justify-center bg-[var(--hero-bg)] px-6 text-[var(--hero-text)]">
+      <button type="button" onClick={tear} aria-label={left > 0 ? `Xé tờ lịch, còn ${left} ngày tới ngày cưới` : "Đã tới ngày cưới"} className={`relative w-full max-w-[19rem] cursor-pointer ${FOCUS}`}>
         <BlocClip />
-        <div className="relative h-[19rem] shadow-[0_30px_50px_-24px_rgba(0,0,0,.6)]">
-          <div className="absolute inset-0">{target ? <BlocPage date={target}><p className="mt-4 rounded-full bg-[#b8182b] px-4 py-1.5 text-sm font-bold text-white">Ngày cưới</p></BlocPage> : <div className="h-full bg-[#fffdf7]" />}</div>
+        <div className={`relative h-[19.5rem] ${PAPER_SHADOW}`}>
+          <div className="absolute inset-0">{target ? <BlocPage date={target} /> : <div className="h-full bg-white" />}</div>
           {pages.map((p, i) => (
             <div
               key={i}
-              className="absolute inset-0 origin-top-left border-t border-[#2a211b]/10 shadow-[0_2px_6px_rgba(0,0,0,.12)] transition-[transform,opacity] duration-[620ms] ease-[cubic-bezier(.4,0,.7,.4)]"
+              className="absolute inset-0 origin-top-left border-t border-[#1d2420]/15 transition-[transform,opacity] duration-[620ms] ease-[cubic-bezier(.4,0,.7,.4)]"
               style={{ zIndex: total - i, transform: i < torn ? `translate(${i % 2 ? "-" : ""}70%, 110%) rotate(${i % 2 ? -38 : 42}deg)` : undefined, opacity: i < torn ? 0 : 1 }}
             >
-              <BlocPage date={p}>
-                <p className="mt-4 text-sm text-[#6d6054]">Còn {total - i} ngày nữa</p>
-              </BlocPage>
+              <BlocPage date={p} />
             </div>
           ))}
         </div>
       </button>
-      <p className="mt-6 text-center text-sm" aria-live="polite">
-        {left > 0 ? "Chạm để xé từng tờ lịch" : "Đến ngày vui rồi!"}
+      <p className="tpl-heading mt-9 text-center text-[1.9rem] leading-tight">
+        {g} &amp; {b}
+      </p>
+      <p className="mt-2 text-center text-[17px]" aria-live="polite">
+        {left > 0 ? `Còn ${left} ngày. Chạm để xé lịch` : "Hôm nay là ngày cưới"}
       </p>
     </div>
   );
 }
 
 /* =====================================================================
- * Cuộc Gọi Hạnh Phúc
+ * Cuộc Gọi Hạnh Phúc: ảnh cưới tràn màn, lời mời là đoạn tin nhắn
  * ===================================================================== */
 
-function Bubble({ children, me = false, delay = 0, wide = false }: { children: ReactNode; me?: boolean; delay?: number; wide?: boolean }) {
+function Bubble({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
   return (
-    <div className={`tpl-rise flex ${me ? "justify-end" : "justify-start"}`} style={d(delay)}>
-      <div className={`${wide ? "w-[80%]" : "max-w-[82%]"} overflow-hidden text-[15px] leading-relaxed ${me ? "rounded-[20px] rounded-br-md bg-[var(--primary)] text-[var(--on-primary)]" : "rounded-[20px] rounded-bl-md bg-[var(--surface)] text-[var(--text)]"}`}>{children}</div>
+    <div className="tpl-rise w-fit max-w-[88%] rounded-[18px] rounded-bl-[5px] bg-[var(--surface)] px-4 py-3 text-[17px] leading-[1.5] text-[var(--text)]" style={d(delay)}>
+      {children}
     </div>
   );
 }
@@ -177,61 +162,43 @@ export function ChatHero({ data, guestName }: SigProps) {
   const lunar = lunarOf(data);
   return (
     <header className={`relative flex ${H} flex-col items-center bg-[var(--hero-bg)] text-[var(--hero-text)]`}>
-      <div className="flex w-full max-w-[30rem] flex-1 flex-col px-4 pb-8 pt-20">
-        <div className="tpl-rise flex flex-col items-center text-center">
-          <Img src={data.coverPhoto} alt="" eager className="h-20 w-20 rounded-full" position={data.photoPos.cover} />
-          <h1 className="tpl-heading mt-3 text-[1.9rem] font-bold leading-tight">
-            <F f="groom.name">{g}</F> &amp; <F f="bride.name">{b}</F>
+      <div className="relative w-full">
+        <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="h-[62svh] min-h-[24rem] w-full" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-5 pb-5 pt-28">
+          <h1 className="tpl-heading mx-auto max-w-[30rem] text-[2.9rem] font-semibold leading-[1.02] tracking-[-0.03em] text-white">
+            <span className="block">
+              <F f="groom.name">{g}</F> &amp;
+            </span>
+            <F f="bride.name">{b}</F>
           </h1>
-          <p className="text-sm text-[var(--muted)]">Đang rất hạnh phúc</p>
         </div>
-        <div className="mt-7 space-y-2.5">
-          <Bubble delay={200}>
-            <p className="px-4 py-2.5">{guestName ? `${guestName} ơi!` : "Bạn ơi!"} Tụi mình cưới nhé</p>
-          </Bubble>
-          <Bubble delay={380} wide>
-            <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[4/5] w-full" />
-          </Bubble>
-          <Bubble delay={560} wide>
-            <div className="p-4">
-              <p className="text-sm text-[var(--muted)]">
-                <F f="headline">{data.headline}</F>
-              </p>
-              {date ? (
-                <>
-                  <p className="tpl-heading mt-1 text-[1.7rem] font-bold leading-tight tabular-nums text-[var(--primary)]">
-                    {date.day}.{date.month}.{date.year}
-                  </p>
-                  <p className="font-semibold">
-                    {date.weekday}, {date.time}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-1 font-semibold">Ngày cưới sẽ báo sau</p>
-              )}
-              {lunar && <p className="mt-1 text-sm text-[var(--muted)]">{lunar}</p>}
-              {ev?.venue && <p className="mt-3 border-t border-[var(--accent)] pt-3">{ev.venue}</p>}
-            </div>
-          </Bubble>
-          <Bubble delay={740}>
-            <p className="px-4 py-2.5">
-              <F f="invitationText">{data.invitationText}</F>
-            </p>
-          </Bubble>
-          {/* Câu trả lời gợi ý: cuộn tới phần tương ứng của thiệp */}
-          {!thumb && <div className="tpl-rise flex flex-wrap justify-end gap-2 pt-2" style={d(920)}>
+      </div>
+      <div className="flex w-full max-w-[32rem] flex-1 flex-col gap-2 px-4 pb-10 pt-5">
+        <Bubble delay={150}>{guestName ? `${guestName} ơi, ` : ""}chúng mình cưới!</Bubble>
+        <Bubble delay={280}>
+          <F f="invitationText">{data.invitationText}</F>
+        </Bubble>
+        <Bubble delay={410}>
+          <p className="text-[1.35rem] font-semibold leading-snug tabular-nums text-[var(--primary)]">{date ? `${date.time}, ${date.weekday} ${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}</p>
+          {lunar && <p>{lunar}</p>}
+          {ev?.venue && <p className="mt-2 font-semibold">{ev.venue}</p>}
+          {ev?.address && <p>{ev.address}</p>}
+        </Bubble>
+        {/* Câu trả lời gợi ý: cuộn tới phần tương ứng của thiệp */}
+        {!thumb && (
+          <div className="tpl-rise mt-3 flex flex-wrap justify-end gap-2" style={d(540)}>
             {data.sections.events && (
-              <button type="button" onClick={() => goTo("su-kien")} className={`min-h-11 cursor-pointer rounded-full border-2 border-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary)] ${FOCUS}`}>
-                Gửi mình chỗ tổ chức
+              <button type="button" onClick={() => goTo("su-kien")} className={`min-h-11 cursor-pointer rounded-full border border-[var(--primary)] px-5 text-base font-medium text-[var(--primary)] ${FOCUS}`}>
+                Xem đường đi
               </button>
             )}
             {data.sections.rsvp && (
-              <button type="button" onClick={() => goTo("xac-nhan")} className={`min-h-11 cursor-pointer rounded-full bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--on-primary)] ${FOCUS}`}>
-                Mình sẽ đến!
+              <button type="button" onClick={() => goTo("xac-nhan")} className={`min-h-11 cursor-pointer rounded-full bg-[var(--primary)] px-5 text-base font-medium text-[var(--on-primary)] ${FOCUS}`}>
+                Mình sẽ đến
               </button>
             )}
-          </div>}
-        </div>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -241,76 +208,62 @@ export function CallGate({ data, guestName, opening, onOpen }: GateProps) {
   const [g, b] = names(data);
   const src = coverOf(data);
   return (
-    <div className="relative flex h-full flex-col items-center justify-between overflow-hidden bg-[#10201a] px-6 pb-24 pt-24 text-center text-white">
+    <div className="relative flex h-full flex-col items-center justify-between overflow-hidden bg-[#1b2430] px-6 pb-24 pt-16 text-center text-white">
       {src && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-xl" />
+        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
       )}
+      <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,16,24,.78),rgba(10,16,24,.12)_38%,rgba(10,16,24,.12)_58%,rgba(10,16,24,.82))]" aria-hidden />
       <div className={`relative transition duration-500 ${opening ? "-translate-y-6 opacity-0" : ""}`}>
-        <p className="text-base text-white/85">Cuộc gọi đến{guestName ? ` cho ${guestName}` : ""}</p>
-        <p className="tpl-heading mt-2 text-[2.1rem] font-bold leading-tight">
+        <p className="tpl-heading text-[2.4rem] font-semibold leading-[1.08] tracking-[-0.02em]">
           {g} &amp; {b}
         </p>
-        <p className="mt-1 text-white/85">Có tin vui muốn báo với bạn</p>
+        <p className="mt-2 text-[17px]">đang gọi{guestName ? ` ${guestName}` : ""}…</p>
       </div>
-      <div className={`relative grid h-44 w-44 place-items-center transition duration-500 ${opening ? "scale-125 opacity-0" : ""}`}>
-        <span className="tpl-sig-ring absolute inset-0 rounded-full bg-white/20" aria-hidden />
-        <span className="tpl-sig-ring absolute inset-0 rounded-full bg-white/20 [animation-delay:.9s]" aria-hidden />
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="" className="relative h-36 w-36 rounded-full border-4 border-white object-cover" />
-        ) : (
-          <span className="relative h-36 w-36 rounded-full border-4 border-white bg-white/20" />
-        )}
-      </div>
-      <button type="button" onClick={onOpen} className="relative flex cursor-pointer flex-col items-center gap-3 rounded-3xl px-6 py-2 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
-        <span className={`grid h-20 w-20 place-items-center rounded-full bg-[#1f9d63] ${opening ? "" : "tpl-sig-shake"}`}>
-          <Icon name="phone" size={32} />
+      <button type="button" onClick={onOpen} className={`relative flex cursor-pointer flex-col items-center gap-3 rounded-3xl px-6 py-2 transition-opacity duration-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60 ${opening ? "opacity-0" : ""}`}>
+        <span className="relative grid h-[76px] w-[76px] place-items-center">
+          <span className="tpl-sig-ring absolute inset-0 rounded-full border-2 border-white/70" aria-hidden />
+          <span className="relative grid h-full w-full place-items-center rounded-full bg-[#2aa35a]">
+            <Icon name="phone" size={30} />
+          </span>
         </span>
-        <span className="text-base font-semibold">Nghe máy</span>
+        <span className="text-[17px] font-medium">Nghe máy</span>
       </button>
     </div>
   );
 }
 
 /* =====================================================================
- * Phố Đèn Lồng
+ * Phố Đèn Lồng: một chiếc đèn lụa lớn, ảnh cưới in trên thân đèn
  * ===================================================================== */
 
-/** Đèn lồng lụa: ba dáng (tròn, củ tỏi, trụ). lit = đang sáng. */
-function Lantern({ shape, color, lit, className = "", style }: { shape: 0 | 1 | 2; color: string; lit: boolean; className?: string; style?: CSSProperties }) {
-  const body = ["M50 22C84 22 94 46 94 68S84 114 50 114 6 90 6 68 16 22 50 22z", "M50 18C66 18 92 40 92 62C92 88 66 100 60 118H40C34 100 8 88 8 62C8 40 34 18 50 18z", "M26 20H74C82 44 82 92 74 116H26C18 92 18 44 26 20z"][shape];
+const RIBS = [-1, -0.8, -0.55, -0.28, 0, 0.28, 0.55, 0.8, 1];
+
+/** Đèn lồng tròn, nan tre đều. lit = đang sáng. */
+function Lantern({ lit, className = "", style }: { lit: boolean; className?: string; style?: CSSProperties }) {
   const id = useId();
   return (
-    <svg viewBox="0 0 100 168" className={`overflow-visible ${className}`} style={style} aria-hidden>
+    <svg viewBox="0 0 100 150" className={`overflow-visible ${className}`} style={style} aria-hidden>
       <defs>
-        <radialGradient id={id} cx=".5" cy=".55" r=".62">
-          <stop offset="0" stopColor="#fff3c4" />
-          <stop offset=".45" stopColor={color} />
-          <stop offset="1" stopColor={color} />
+        <radialGradient id={id} cx=".5" cy=".5" r=".56">
+          <stop offset="0" stopColor="#ffdf9a" />
+          <stop offset=".5" stopColor="#f0803a" />
+          <stop offset="1" stopColor="#b3251f" />
         </radialGradient>
       </defs>
-      <circle cx="50" cy="68" r="88" fill={color} className="transition-opacity duration-700" opacity={lit ? 0.16 : 0} />
-      <path d="M50 -60V14" stroke="#c79a55" strokeWidth="1.6" />
-      <path d={body} fill={color} opacity=".32" />
-      <path d={body} fill={`url(#${id})`} className="transition-opacity duration-700" opacity={lit ? 1 : 0} />
-      <path d={body} fill="none" stroke="#2a1a16" strokeOpacity=".35" />
-      <path d="M50 18V116M50 20C30 40 30 96 44 116M50 20C70 40 70 96 56 116" fill="none" stroke="#2a1a16" strokeOpacity=".28" strokeWidth="1.2" />
-      <rect x="34" y="13" width="32" height="7" rx="2" fill="#8a5a2b" />
-      <rect x="37" y="114" width="26" height="6" rx="2" fill="#8a5a2b" />
-      <path d="M50 120v14M46 134h8l2 26M50 134v28M46 134l-2 26" stroke="#d9a441" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M50 -400V12" stroke="#8d6a50" strokeWidth=".8" />
+      <ellipse cx="50" cy="60" rx="46" ry="42" fill="#5a1a1a" />
+      <ellipse cx="50" cy="60" rx="46" ry="42" fill={`url(#${id})`} className="transition-opacity duration-700" opacity={lit ? 1 : 0} />
+      {RIBS.map((r) => (
+        <path key={r} d={`M50 18A${Math.abs(r) * 46} 42 0 0 ${r < 0 ? 0 : 1} 50 102`} fill="none" stroke="#2b0b0b" strokeOpacity=".5" strokeWidth=".7" />
+      ))}
+      <rect x="36" y="13" width="28" height="7" fill="#2b1512" />
+      <rect x="38" y="100" width="24" height="6" fill="#2b1512" />
+      <path d="M50 106v9" stroke="#c8963f" strokeWidth="1.2" />
+      <path d="M46.5 115h7l1.6 28h-10.2z" fill="#c8963f" />
     </svg>
   );
 }
-
-const LANTERNS: { shape: 0 | 1 | 2; color: string; x: string; y: string; w: string; s: number }[] = [
-  { shape: 0, color: "#e2542f", x: "4%", y: "3%", w: "23%", s: 5.2 },
-  { shape: 1, color: "#f0a52a", x: "31%", y: "-2%", w: "17%", s: 6.4 },
-  { shape: 2, color: "#d23a6a", x: "55%", y: "4%", w: "15%", s: 5.8 },
-  { shape: 0, color: "#f3c340", x: "76%", y: "0%", w: "21%", s: 6.9 },
-];
-
-const NIGHT: CSSProperties = { backgroundImage: "radial-gradient(90% 45% at 50% 38%, rgba(214,104,46,.32), transparent 70%), linear-gradient(180deg, #16142b, #2b1c33 62%, #1a1526)" };
 
 export function LanternHero({ data, guestName }: SigProps) {
   const date = formatDate(data.weddingDate);
@@ -318,57 +271,39 @@ export function LanternHero({ data, guestName }: SigProps) {
   const ev = mainEvent(data);
   const lunar = lunarOf(data);
   return (
-    <header className={`relative flex ${H} flex-col items-center justify-end overflow-hidden bg-[var(--hero-bg)] text-center text-[var(--hero-text)]`} style={NIGHT}>
-      <div className="absolute inset-x-0 top-0 mx-auto h-64 max-w-[34rem]" aria-hidden>
-        {LANTERNS.map((l, i) => (
-          <Lantern key={i} shape={l.shape} color={l.color} lit className="tpl-sig-sway absolute" style={{ left: l.x, top: l.y, width: l.w, animationDuration: `${l.s}s` }} />
-        ))}
+    <header className={`relative flex ${H} flex-col items-center overflow-hidden bg-[var(--hero-bg)] pb-14 text-center text-[var(--hero-text)]`}>
+      {/* Đèn lớn hơn khung nhìn một chút: ảnh là nhân vật chính, nan đèn chỉ là lớp mảnh phủ lên */}
+      <div className="tpl-rise relative w-[94%] max-w-[30rem] pt-12">
+        <span className="absolute left-1/2 top-0 h-10 w-px bg-[#8d6a50]" aria-hidden />
+        <span className="relative z-10 mx-auto block h-5 w-[30%] bg-[#1b0a0a]" aria-hidden />
+        <div className="relative -my-1 aspect-[100/94] w-full overflow-hidden rounded-[50%/50%]">
+          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="h-full w-full" />
+          <span className="pointer-events-none absolute inset-0 mix-blend-multiply" style={{ background: "radial-gradient(closest-side, #ffe9c4 45%, #f2a25c 78%, #a3231c)" }} aria-hidden />
+          <svg viewBox="0 0 100 94" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            {RIBS.map((r) => (
+              <path key={r} d={`M50 0A${Math.abs(r) * 50} 47 0 0 ${r < 0 ? 0 : 1} 50 94`} fill="none" stroke="#3a0d0b" strokeOpacity={Math.abs(r) < 0.5 ? 0.16 : 0.34} strokeWidth=".35" />
+            ))}
+          </svg>
+        </div>
+        <span className="relative z-10 mx-auto block h-4 w-[26%] bg-[#1b0a0a]" aria-hidden />
+        <span className="mx-auto block h-4 w-[2px] bg-[#c8963f]" aria-hidden />
+        <span className="mx-auto block h-14 w-5 bg-[repeating-linear-gradient(90deg,#c8963f_0_2px,#9c6f26_2px_3px)] [clip-path:polygon(22%_0,78%_0,100%_100%,0_100%)]" aria-hidden />
       </div>
-      <div className="relative z-10 flex w-full max-w-[30rem] flex-col items-center px-6 pt-60">
-        <p className="tpl-rise text-base">
-          <F f="headline">{data.headline}</F>
-        </p>
-        <h1 className="tpl-heading tpl-rise mt-3 text-[2.7rem] leading-[1.15]" style={d(160)}>
-          <F f="groom.name">{g}</F>
-          <span className="tpl-script block text-[0.75em] text-[#f3b95a]">&amp;</span>
+      <div className="w-full max-w-[30rem] px-6 pt-7">
+        <h1 className="tpl-heading tpl-rise text-[2.75rem] leading-[1.1]" style={d(160)}>
+          <span className="block">
+            <F f="groom.name">{g}</F> &amp;
+          </span>
           <F f="bride.name">{b}</F>
         </h1>
-        {date && (
-          <p className="tpl-rise mt-5 text-lg font-semibold tabular-nums" style={d(300)}>
-            {date.weekday}, {date.day}.{date.month}.{date.year}
+        <div className="tpl-rise mt-5 text-[17px] leading-relaxed" style={d(280)}>
+          <p>
+            <F f="headline">{data.headline}</F>
           </p>
-        )}
-        {lunar && (
-          <p className="tpl-rise mt-1 text-[15px] opacity-85" style={d(360)}>
-            {lunar}
-          </p>
-        )}
-        {(date || ev?.venue) && (
-          <p className="tpl-rise mt-1 text-[15px] opacity-85" style={d(420)}>
-            {[date?.time, ev?.venue].filter(Boolean).join(", ")}
-          </p>
-        )}
-        {guestName && (
-          <p className="tpl-rise mt-5 text-base" style={d(500)}>
-            Kính mời <span className="font-bold">{guestName}</span>
-          </p>
-        )}
-      </div>
-      {/* Bến sông: ảnh cưới trên bờ, bóng ảnh và ánh đèn dưới nước */}
-      <div className="relative mt-8 w-full" style={{ background: "linear-gradient(180deg, transparent 58%, #0f0d1c 58%)" }}>
-        <div className="tpl-rise relative mx-auto w-[min(78%,21rem)]" style={d(620)}>
-          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[4/3] w-full rounded-t-[10rem]" />
-          <div className="h-28 overflow-hidden opacity-35 [mask-image:linear-gradient(#000,transparent)]" aria-hidden>
-            <div className="-scale-y-100">
-              <Img src={data.coverPhoto} alt="" position={data.photoPos.cover} className="aspect-[4/3] w-full rounded-t-[10rem] blur-[3px]" />
-            </div>
-          </div>
-        </div>
-        {LANTERNS.map((l, i) => (
-          <span key={i} className="tpl-sig-ripple absolute bottom-3 h-14 rounded-full blur-md" style={{ left: l.x, width: l.w, background: `linear-gradient(180deg, ${l.color}, transparent)`, animationDuration: `${l.s}s` }} aria-hidden />
-        ))}
-        <div className="relative pb-6">
-          <Cue light />
+          <p className="font-semibold text-[#f3bd6d]">{date ? `${date.time}, ${date.weekday} ${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}</p>
+          {lunar && <p>{lunar}</p>}
+          {ev?.venue && <p>{ev.venue}</p>}
+          {guestName && <p className="mt-4">Kính mời {guestName}</p>}
         </div>
       </div>
     </header>
@@ -388,31 +323,24 @@ export function LightsGate({ data, opening, onOpen }: GateProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
   return (
-    <div className="flex h-full flex-col items-center justify-center overflow-hidden bg-[#16142b] px-4 text-center text-[#fdeccb]">
-      <div className="pointer-events-none absolute inset-0 transition-opacity duration-1000" style={{ ...NIGHT, opacity: count / 3 }} aria-hidden />
-      <div className="relative flex w-full max-w-[25rem] items-start justify-center gap-1">
-        {LANTERNS.slice(0, 3).map((l, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-pressed={lit[i]}
-            aria-label={`Thắp đèn thứ ${i + 1}`}
-            onClick={() => setLit((x) => x.map((v, j) => (j === i ? true : v)))}
-            className={`min-w-0 flex-1 cursor-pointer rounded-3xl px-2 pb-3 ${i === 1 ? "mt-14" : ""} ${FOCUS}`}
-          >
-            <Lantern shape={l.shape} color={l.color} lit={lit[i]} className="tpl-sig-sway w-full" style={{ animationDuration: `${l.s}s` }} />
+    <div className="relative flex h-full flex-col items-center overflow-hidden bg-[var(--hero-bg)] px-3 text-center text-[var(--hero-text)]">
+      <div className="flex w-full max-w-[27rem] items-start justify-center pt-[12svh]">
+        {["mt-0", "mt-28", "mt-10"].map((mt, i) => (
+          <button key={i} type="button" aria-pressed={lit[i]} aria-label={`Thắp đèn thứ ${i + 1}`} onClick={() => setLit((x) => x.map((v, j) => (j === i ? true : v)))} className={`min-w-0 flex-1 cursor-pointer px-1.5 ${mt} ${FOCUS}`}>
+            <Lantern lit={lit[i]} className="tpl-sig-sway w-full" style={{ animationDuration: `${6.2 + i * 0.9}s`, animationDirection: i === 1 ? "alternate-reverse" : undefined }} />
           </button>
         ))}
       </div>
-      <p className={`tpl-heading relative mt-10 text-[2rem] leading-tight transition-opacity duration-700 ${count === 3 ? "opacity-100" : "opacity-60"}`}>
-        {g} &amp; {b}
+      <p className="tpl-heading mt-[7svh] text-[2.5rem] leading-[1.12]">
+        {g} &amp;
+        <span className="block">{b}</span>
       </p>
-      <p className="relative mt-3 text-base" aria-live="polite">
-        {opening || count === 3 ? "Phố đã lên đèn" : count ? `Còn ${3 - count} chiếc đèn nữa` : "Chạm vào từng chiếc đèn để thắp sáng"}
+      <p className="mt-3 text-[17px]" aria-live="polite">
+        {opening || count === 3 ? "Đèn đã sáng" : count ? `Còn ${3 - count} chiếc nữa` : "Chạm vào từng chiếc đèn để thắp"}
       </p>
       {count < 3 && (
-        <button type="button" onClick={() => setLit([true, true, true])} className={`relative mt-4 min-h-11 cursor-pointer rounded-full border border-[#fdeccb]/50 px-5 text-sm font-semibold ${FOCUS}`}>
-          Thắp hết
+        <button type="button" onClick={() => setLit([true, true, true])} className={`mt-1 min-h-11 cursor-pointer px-4 text-[15px] underline underline-offset-4 ${FOCUS}`}>
+          Thắp cả ba
         </button>
       )}
     </div>
@@ -447,74 +375,56 @@ function Seams({ skip = false }: { skip?: boolean }) {
   return (
     <g fill="none" strokeLinejoin="round">
       {CELLS.filter(([r, c]) => !skip || r !== GAP[0] || c !== GAP[1]).map(([r, c]) => (
-        <path key={`${r}${c}`} d={piecePath(r, c)} stroke="rgba(20,14,50,.42)" strokeWidth="1.2" />
+        <path key={`${r}${c}`} d={piecePath(r, c)} stroke="rgba(16,26,38,.5)" strokeWidth=".8" />
       ))}
     </g>
   );
 }
 
-/** Mảnh ghép màu mang tên, núm của mảnh trái khớp vào lõm của mảnh phải. */
-function NamePiece({ side, children }: { side: "l" | "r"; children: ReactNode }) {
-  const knob = edge([100, 0], [100, 60], -1);
-  const path = side === "l" ? `M0 0L100 0${knob}L0 60Z` : `M100 0L200 0L200 60L100 60${edge([100, 60], [100, 0], 1)}Z`;
-  return (
-    <>
-      <path d={path} fill={side === "l" ? "#5b46c9" : "#ffffff"} stroke="#251f47" strokeWidth="1.4" strokeLinejoin="round" />
-      <foreignObject x={side === "l" ? 4 : 118} y="0" width={side === "l" ? 92 : 78} height="60">
-        <div className="flex h-full items-center justify-center text-center" style={{ color: side === "l" ? "#fff" : "#251f47" }}>
-          {children}
-        </div>
-      </foreignObject>
-    </>
-  );
-}
-
 export function PuzzleHero({ data, guestName }: SigProps) {
+  const id = useId();
   const date = formatDate(data.weddingDate);
   const [g, b] = names(data);
   const ev = mainEvent(data);
   const lunar = lunarOf(data);
-  const fit = (n: string) => ({ fontSize: `${Math.min(12.5, 78 / Math.max(5, n.length) + 3)}px`, lineHeight: 1.15 });
+  // Mảnh góc phải dưới đang rời ra: khoét khỏi ảnh và đặt lệch đi một chút
+  const [r, c] = [ROWS - 1, COLS - 1];
+  const cover = <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="h-full w-full" />;
   return (
-    <header className={`relative flex ${H} flex-col items-center justify-center overflow-hidden bg-[var(--hero-bg)] px-5 py-14 text-[var(--hero-text)]`}>
-      <div className="tpl-rise relative w-full max-w-[21rem] rotate-[-1.5deg] shadow-[0_26px_44px_-24px_rgba(37,31,71,.65)]">
-        <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[3/4] w-full rounded-md" />
-        <svg viewBox="0 0 300 400" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+    <header className={`relative flex ${H} flex-col items-center overflow-hidden bg-[var(--hero-bg)] pb-12 text-[var(--hero-text)]`}>
+      <div className="relative aspect-[3/4] w-full max-w-[34rem]">
+        {cover}
+        <svg viewBox="0 0 300 400" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+          <defs>
+            <clipPath id={id} clipPathUnits="objectBoundingBox">
+              <path d={piecePath(r, c)} transform={`scale(${1 / 300} ${1 / 400})`} />
+            </clipPath>
+          </defs>
           <Seams />
+          <path d={piecePath(r, c)} className="fill-[var(--hero-bg)]" stroke="var(--hero-bg)" strokeWidth="2" />
         </svg>
+        <div className="pointer-events-none absolute inset-0 [filter:drop-shadow(-3px_7px_6px_rgba(20,34,48,.4))]" style={{ transform: "translate(-3%, 9%) rotate(-7deg)", transformOrigin: "83% 88%" }} aria-hidden>
+          <div className="h-full w-full" style={{ clipPath: `url(#${id})` }}>
+            {cover}
+          </div>
+        </div>
       </div>
-      <h1 className="tpl-rise relative -mt-10 w-full max-w-[25rem]" style={d(220)}>
-        <span className="sr-only">
-          {g} và {b}
-        </span>
-        <svg viewBox="-2 -2 204 64" className="w-full overflow-visible" aria-hidden>
-          <NamePiece side="r">
-            <span className="tpl-heading font-bold" style={fit(b)}>
-              <F f="bride.name">{b}</F>
-            </span>
-          </NamePiece>
-          <NamePiece side="l">
-            <span className="tpl-heading font-bold" style={fit(g)}>
-              <F f="groom.name">{g}</F>
-            </span>
-          </NamePiece>
-        </svg>
-      </h1>
-      <div className="tpl-rise mt-6 text-center" style={d(380)}>
-        <p className="text-base font-semibold">
-          <F f="headline">{data.headline}</F>
-        </p>
-        {date && (
-          <p className="tpl-heading mt-2 text-2xl font-bold tabular-nums">
-            {date.day}.{date.month}.{date.year}
+      <div className="w-full max-w-[34rem] px-6 pt-8">
+        <h1 className="tpl-heading tpl-rise max-w-[74%] text-[2.7rem] font-semibold leading-[1.02] tracking-[-0.025em]" style={d(160)}>
+          <span className="block">
+            <F f="groom.name">{g}</F>
+          </span>
+          &amp; <F f="bride.name">{b}</F>
+        </h1>
+        <div className="tpl-rise mt-5 text-[17px] leading-relaxed" style={d(280)}>
+          <p>
+            <F f="headline">{data.headline}</F>
           </p>
-        )}
-        <p className="mt-1 font-semibold">{[date?.weekday, date?.time, ev?.venue].filter(Boolean).join(", ")}</p>
-        {lunar && <p className="mt-0.5 text-[15px]">{lunar}</p>}
-        {guestName && <p className="mt-4">Mời {guestName} đến xem bức tranh hoàn chỉnh</p>}
-      </div>
-      <div className="mt-6">
-        <Cue />
+          <p className="font-semibold">{date ? `${date.time}, ${date.weekday} ${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}</p>
+          {lunar && <p>{lunar}</p>}
+          {ev?.venue && <p>{ev.venue}</p>}
+          {guestName && <p className="mt-3">Mời {guestName} đến chung vui.</p>}
+        </div>
       </div>
     </header>
   );
@@ -545,10 +455,10 @@ export function PieceGate({ data, opening, onOpen }: GateProps) {
             <path d={piecePath(r, c)} />
           </clipPath>
         </defs>
-        <rect width="300" height="400" fill="#8b7fd6" />
+        <rect width="300" height="400" fill="#8fa3b5" />
         {src && <image href={src} width="300" height="400" preserveAspectRatio="xMidYMid slice" />}
         <Seams skip />
-        <path d={piecePath(r, c)} fill="#251f47" className="transition-opacity duration-300" opacity={placed ? 0 : 1} />
+        <path d={piecePath(r, c)} fill="#dfe6ec" className="transition-opacity duration-300" opacity={placed ? 0 : 1} />
         <g
           role="button"
           tabIndex={0}
@@ -578,38 +488,32 @@ export function PieceGate({ data, opening, onOpen }: GateProps) {
             setDragging(false);
             setPos({ x: 0, y: 0 });
           }}
-          className="cursor-grab touch-none [filter:drop-shadow(0_8px_10px_rgba(37,31,71,.45))] focus-visible:outline-4 focus-visible:outline-[#5b46c9]"
+          className="cursor-grab touch-none [filter:drop-shadow(0_8px_10px_rgba(20,34,48,.45))] focus-visible:outline-4 focus-visible:outline-[#1f4e79]"
           style={{ transform: `translate(${at.x}px, ${at.y}px) rotate(${placed ? 0 : -8}deg)`, transformOrigin: `${(c + 0.5) * S}px ${(r + 0.5) * S}px`, transition: dragging ? "none" : "transform .5s cubic-bezier(.3,1.3,.5,1)" }}
         >
           <g clipPath={`url(#${clip})`}>
-            <rect x="60" y="160" width="180" height="180" fill="#8b7fd6" />
+            <rect x="60" y="160" width="180" height="180" fill="#8fa3b5" />
             {src && <image href={src} width="300" height="400" preserveAspectRatio="xMidYMid slice" />}
           </g>
-          <path d={piecePath(r, c)} fill="none" stroke={placed ? "rgba(20,14,50,.42)" : "#fff"} strokeWidth={placed ? 1.2 : 4} />
+          <path d={piecePath(r, c)} fill="none" stroke={placed ? "rgba(16,26,38,.5)" : "#fff"} strokeWidth={placed ? 0.8 : 1.6} />
         </g>
       </svg>
-      <p className="mt-4 text-base font-semibold" aria-live="polite">
-        {placed ? "Vừa khít!" : "Chạm hoặc kéo mảnh cuối vào chỗ trống"}
+      <p className="mt-4 text-[17px]" aria-live="polite">
+        {placed ? "Vừa khít" : "Chạm hoặc kéo mảnh cuối vào chỗ trống"}
       </p>
     </div>
   );
 }
 
 /* =====================================================================
- * Phòng Tranh
+ * Phòng Tranh: tường trắng, khung đen mảnh, biển chú thích
  * ===================================================================== */
-
-const beam = (on: boolean): CSSProperties => ({
-  background: "linear-gradient(180deg, rgba(255,240,200,.75), rgba(255,240,200,.08) 80%, transparent)",
-  clipPath: "polygon(38% 0, 62% 0, 100% 100%, 0 100%)",
-  opacity: on ? 1 : 0,
-});
 
 function Framed({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`bg-[linear-gradient(135deg,#d6b26a,#8f6a2c_45%,#e3c583_55%,#7d5b22)] p-2.5 shadow-[0_26px_40px_-18px_rgba(0,0,0,.7)] ${className}`}>
-      <div className="bg-[#f7f4ea] p-4 shadow-[inset_0_2px_6px_rgba(0,0,0,.35)]">{children}</div>
-    </div>
+    <span className={`block border-[7px] border-[#191b1c] bg-[#fdfdfc] p-[7%] shadow-[0_18px_22px_-12px_rgba(25,30,34,.5)] ${className}`}>
+      <span className="block outline outline-1 outline-black/15">{children}</span>
+    </span>
   );
 }
 
@@ -618,118 +522,105 @@ export function MuseumHero({ data, guestName }: SigProps) {
   const [g, b] = names(data);
   const ev = mainEvent(data);
   const lunar = lunarOf(data);
-  const from = [placeOf(data.groom.address), placeOf(data.bride.address)].filter((x, i, a) => x && a.indexOf(x) === i).join(" và ");
   return (
-    <header className={`relative flex ${H} flex-col overflow-hidden bg-[var(--hero-bg)] text-[var(--hero-text)]`}>
-      <div className="relative flex flex-1 flex-col items-center px-6 pb-12 pt-20">
-        <span className="absolute left-1/2 top-0 h-[78%] w-[min(130%,40rem)] -translate-x-1/2" style={beam(true)} aria-hidden />
-        <span className="absolute left-1/2 top-0 h-7 w-20 -translate-x-1/2 rounded-b-xl bg-[#1c2420]" aria-hidden />
-        <div className="tpl-rise relative w-full max-w-[20rem]">
+    <header className={`relative flex ${H} flex-col bg-[var(--hero-bg)] text-[var(--hero-text)]`}>
+      <div className="mx-auto w-full max-w-[29rem] flex-1 px-7 pb-14 pt-14">
+        <div className="tpl-rise">
           <Framed>
             <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[4/5] w-full" />
           </Framed>
         </div>
-        {/* Biển chú thích tác phẩm: nằm lệch phải như trong bảo tàng */}
-        <div className="tpl-rise relative mt-7 w-full max-w-[20rem]" style={d(260)}>
-          <div className="bg-[#fbfaf6] p-5 text-[#1f2623] shadow-[0_10px_20px_-10px_rgba(0,0,0,.6)]">
-            <h1 className="tpl-heading text-[1.9rem] font-semibold leading-[1.12]">
-              <F f="groom.name">{g}</F> &amp; <F f="bride.name">{b}</F>
-            </h1>
-            <p className="mt-1 text-[15px] italic">
-              <F f="headline">{data.headline}</F>
-              {date ? `, ${date.year}` : ""}
-            </p>
-            <p className="mt-2 text-sm text-[#4f5853]">Tình yêu trên đời thực, kích thước trọn đời.{from ? ` Sưu tầm từ ${from}.` : ""}</p>
-            <div className="mt-4 border-t border-[#1f2623]/20 pt-3 text-[15px] leading-relaxed">
-              <p className="font-bold">Khai mạc</p>
-              <p className="tabular-nums">{date ? `${date.weekday}, ${date.day}.${date.month}.${date.year}, ${date.time}` : "Sẽ công bố sau"}</p>
-              {lunar && <p className="text-[#4f5853]">{lunar}</p>}
-              {ev?.venue && <p>{ev.venue}</p>}
-            </div>
+        {/* Biển chú thích đặt lệch phải, thấp hơn tranh, như trong bảo tàng */}
+        <div className="tpl-rise ml-auto mt-9 w-[82%] bg-white px-5 py-5 shadow-[0_2px_3px_rgba(25,30,34,.22)]" style={d(220)}>
+          <h1 className="tpl-heading text-[2rem] font-semibold leading-[1.08] tracking-[-0.015em]">
+            <span className="block">
+              <F f="groom.name">{g}</F> &amp;
+            </span>
+            <F f="bride.name">{b}</F>
+          </h1>
+          <p className="mt-1 text-base italic">
+            <F f="headline">{data.headline}</F>
+            {date ? `, ${date.year}` : ""}
+          </p>
+          <div className="mt-4 text-base leading-relaxed">
+            <p className="tabular-nums">{date ? `${date.time}, ${date.weekday} ${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}</p>
+            {lunar && <p>{lunar}</p>}
+            {ev?.venue && <p>{ev.venue}</p>}
           </div>
+          {guestName && <p className="mt-4 text-base">Kính mời {guestName}</p>}
         </div>
       </div>
-      {/* Sàn gỗ và dây chắn */}
-      <div className="relative bg-[#6b4a31] px-6 pb-7 pt-9 text-center shadow-[inset_0_10px_0_#e8e3d4]">
-        <svg viewBox="0 0 300 60" className="absolute -top-9 left-1/2 h-20 w-[min(100%,26rem)] -translate-x-1/2" aria-hidden>
-          <path d="M40 14Q150 58 260 14" fill="none" stroke="#a3222f" strokeWidth="5" strokeLinecap="round" />
-          {[40, 260].map((x) => (
-            <g key={x} fill="#d6b26a">
-              <circle cx={x} cy="9" r="5" />
-              <rect x={x - 2} y="12" width="4" height="40" />
-              <ellipse cx={x} cy="53" rx="13" ry="4" />
-            </g>
-          ))}
-        </svg>
-        <p className="tpl-rise relative mt-8 text-[15px] text-white" style={d(480)}>
-          {guestName ? `Trân trọng kính mời ${guestName} đến thưởng lãm` : "Trân trọng kính mời quý khách đến thưởng lãm"}
-        </p>
-      </div>
+      <div className="h-16 border-t-[6px] border-white bg-[#b9bdbd]" aria-hidden />
     </header>
   );
 }
 
 export function LampGate({ data, opening, onOpen }: GateProps) {
-  const [pull, setPull] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const [g, b] = names(data);
   const src = coverOf(data);
-  const on = pull || opening;
+  const on = pressed || opening;
   const go = () => {
     if (on) return;
-    setPull(true);
+    setPressed(true);
     setTimeout(onOpen, 500);
   };
   return (
-    <button type="button" onClick={go} aria-label="Kéo dây bật đèn để xem thiệp" className="relative flex h-full w-full cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#0d1210] px-6 text-center text-[#f3f1e9] focus-visible:outline-none">
-      <span className="absolute inset-0 bg-[var(--hero-bg)] transition-opacity duration-500" style={{ opacity: on ? 1 : 0 }} aria-hidden />
-      <span className="absolute left-1/2 top-0 h-[74%] w-[min(130%,40rem)] -translate-x-1/2 transition-opacity duration-300" style={beam(on)} aria-hidden />
-      <span className="absolute left-1/2 top-0 h-7 w-20 -translate-x-1/2 rounded-b-xl bg-[#26302b]" aria-hidden />
-      <span className="relative block w-full max-w-[15rem]">
-        <span className="block transition-[filter] duration-500" style={{ filter: on ? "none" : "brightness(.13)" }}>
-          <Framed>
-            {src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={src} alt="" className="aspect-[4/5] w-full object-cover" />
-            ) : (
-              <span className="block aspect-[4/5] w-full bg-zinc-400" />
-            )}
-          </Framed>
+    <button type="button" onClick={go} aria-label="Bật đèn để xem thiệp" className="relative flex h-full w-full cursor-pointer flex-col items-center justify-center overflow-hidden bg-[var(--hero-bg)] px-7 text-center focus-visible:outline-none">
+      <span className="block w-full max-w-[17rem]">
+        <Framed>
+          {src ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={src} alt="" className="aspect-[4/5] w-full object-cover" />
+          ) : (
+            <span className="block aspect-[4/5] w-full bg-zinc-400" />
+          )}
+        </Framed>
+      </span>
+      {/* Phòng chưa bật đèn: lớp tối phủ lên cả tường lẫn tranh */}
+      <span className="absolute inset-0 bg-[#0f1315] transition-opacity duration-500" style={{ opacity: on ? 0 : 0.9 }} aria-hidden />
+      <span className={`relative mt-10 block transition-colors duration-500 ${on ? "text-[var(--hero-text)]" : "text-white"}`}>
+        <span className="tpl-heading block text-[1.9rem] leading-tight">
+          {g} &amp; {b}
         </span>
+        {/* Công tắc tường */}
+        <span className="mx-auto mt-7 grid h-[72px] w-12 place-items-center rounded-[5px] bg-[#f4f4f1] shadow-[0_1px_2px_rgba(0,0,0,.5)]" aria-hidden>
+          <span className={`block h-11 w-6 rounded-[3px] border border-black/20 ${on ? "bg-[linear-gradient(#fff_50%,#d5d6d3_50%)]" : "bg-[linear-gradient(#d5d6d3_50%,#fff_50%)]"}`} />
+        </span>
+        <span className="mt-4 block text-[17px]">{on ? "Mời vào xem" : "Chạm để bật đèn"}</span>
       </span>
-      {/* Dây đèn: rủ bên phải khung tranh, giật xuống khi kéo */}
-      <span className="absolute right-[max(2rem,calc(50%-11rem))] top-0 flex h-[56%] flex-col items-center transition-transform duration-200 ease-out" style={{ transform: pull && !opening ? "translateY(26px)" : undefined }} aria-hidden>
-        <span className="w-0.5 flex-1 bg-[#d6b26a]" />
-        <span className={`h-9 w-5 rounded-b-full rounded-t-md bg-[#e3c583] ${on ? "" : "tpl-sig-nudge"}`} />
-      </span>
-      <span className="tpl-heading relative mt-8 block text-2xl">
-        {g} &amp; {b}
-      </span>
-      <span className="relative mt-2 block text-base text-white/85">{on ? "Mời vào xem" : "Chạm để kéo dây bật đèn"}</span>
     </button>
   );
 }
 
 /* =====================================================================
- * Cảnh Một
+ * Cảnh Một: áp phích phim, phần chữ là bảng ghi công thật
  * ===================================================================== */
 
-const STRIPES: CSSProperties = { backgroundImage: "repeating-linear-gradient(115deg, #f4f3ee 0 26px, #1a1b1d 26px 52px)" };
+const STRIPES: CSSProperties = { backgroundImage: "repeating-linear-gradient(118deg, #f1f1ee 0 30px, #17191c 30px 60px)" };
 
-/** Hai thanh gỗ của clapper; up = thanh trên đang mở. */
+/** Hai thanh của clapper; up = thanh trên đang mở. */
 function ClapSticks({ up }: { up: boolean }) {
   return (
     <div aria-hidden>
-      <div className="h-8 origin-bottom-left rounded-sm border-2 border-[#f4f3ee]/90 transition-transform duration-150 ease-in" style={{ ...STRIPES, transform: up ? "rotate(-17deg)" : "none" }} />
-      <div className="h-8 -scale-x-100 rounded-sm border-2 border-[#f4f3ee]/90" style={STRIPES} />
+      <div className="h-7 origin-bottom-left transition-transform duration-150 ease-in" style={{ ...STRIPES, transform: up ? "rotate(-17deg)" : "none" }} />
+      <div className="h-7 -scale-x-100 border-t border-[#17191c]" style={STRIPES} />
     </div>
   );
 }
 
-function SlateCell({ k, children, className = "" }: { k: string; children: ReactNode; className?: string }) {
+function Credit({ k, v }: { k: string; v: string[] }) {
+  if (!v.length) return null;
   return (
-    <div className={`border-[#f4f3ee]/35 px-3 py-2.5 ${className}`}>
-      <p className="text-xs text-[#f4f3ee]/75">{k}</p>
-      <div className="font-semibold leading-snug">{children}</div>
+    <div className="contents">
+      <dt className="text-right font-light text-white/80">{k}</dt>
+      <dd className="font-medium">
+        {v.map((x) => (
+          <span key={x} className="block">
+            {x}
+          </span>
+        ))}
+      </dd>
     </div>
   );
 }
@@ -739,70 +630,33 @@ export function SlateHero({ data, guestName }: SigProps) {
   const [g, b] = names(data);
   const ev = mainEvent(data);
   const lunar = lunarOf(data);
-  const strip = [data.coverPhoto, ...data.gallery].filter((x, i, a) => x && a.indexOf(x) === i).slice(1, 4);
   return (
-    <header className={`relative flex ${H} flex-col items-center justify-center overflow-hidden bg-[var(--hero-bg)] px-4 py-14 text-[var(--hero-text)]`}>
-      <article className="tpl-rise w-full max-w-[26rem]">
-        <ClapSticks up={false} />
-        <div className="mt-1 border-2 border-[#f4f3ee]/35 bg-[#232528]">
-          <SlateCell k="Tên phim" className="border-b-2">
-            <h1 className="tpl-heading text-[1.95rem] font-bold leading-[1.12] text-[#f2c230]">
-              <F f="groom.name">{g}</F> &amp; <F f="bride.name">{b}</F>
-            </h1>
-          </SlateCell>
-          <div className="grid grid-cols-3">
-            <SlateCell k="Cảnh" className="border-b-2 border-r-2">
-              <span className="tpl-heading text-3xl font-bold tabular-nums">01</span>
-            </SlateCell>
-            <SlateCell k="Đúp" className="border-b-2 border-r-2">
-              <span className="tpl-heading text-3xl font-bold tabular-nums">1/1</span>
-            </SlateCell>
-            <SlateCell k="Giờ bấm máy" className="border-b-2">
-              <span className="tpl-heading text-3xl font-bold tabular-nums">{date?.time ?? "--:--"}</span>
-            </SlateCell>
-          </div>
-          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[1.85] w-full" />
-          <div className="grid grid-cols-2 border-t-2 border-[#f4f3ee]/35">
-            <SlateCell k="Ngày quay" className="border-r-2">
-              {date ? (
-                <>
-                  {date.weekday}, <span className="tabular-nums">{date.day}.{date.month}.{date.year}</span>
-                </>
-              ) : (
-                "Sắp công bố"
-              )}
-            </SlateCell>
-            <SlateCell k="Phim trường">{ev?.venue || "Sẽ báo sau"}</SlateCell>
-            {lunar && (
-              <SlateCell k="Âm lịch" className="col-span-2 border-t-2">
-                {lunar}
-              </SlateCell>
-            )}
-            <SlateCell k="Đạo diễn" className="border-r-2 border-t-2">
-              Hai gia đình
-            </SlateCell>
-            <SlateCell k="Khách mời đặc biệt" className="border-t-2">
-              <span className="text-[#f2c230]">{guestName || "Chính là bạn"}</span>
-            </SlateCell>
-          </div>
-        </div>
-        {/* Storyboard: các cảnh kế tiếp */}
-        {strip.length > 1 && (
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {strip.map((u, i) => (
-              <figure key={u}>
-                <Img src={u} alt={`Ảnh cưới ${i + 2}`} className="aspect-[4/3] w-full" />
-                <figcaption className="mt-1 text-xs tabular-nums text-[#f4f3ee]/75">Cảnh {String(i + 2).padStart(2, "0")}</figcaption>
-              </figure>
-            ))}
-          </div>
-        )}
-      </article>
-      <p className="tpl-rise mt-6 text-center" style={d(420)}>
-        <F f="headline">{data.headline}</F>
-      </p>
-      <div className="mt-5">
-        <Cue light />
+    <header className={`relative flex ${H} flex-col bg-[var(--hero-bg)] text-[var(--hero-text)]`}>
+      <div className="relative w-full">
+        <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="h-[74svh] min-h-[28rem] w-full" />
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[var(--hero-bg)] to-transparent" aria-hidden />
+      </div>
+      <div className="relative z-10 mx-auto -mt-52 w-full max-w-[34rem] px-5 pb-12 text-center">
+        <p className="tpl-rise text-[17px]">
+          <F f="headline">{data.headline}</F>
+        </p>
+        <h1 className="tpl-heading tpl-rise mt-1 text-[4.1rem] font-bold uppercase leading-[1.12] tracking-[-0.02em]" style={d(140)}>
+          <span className="block">
+            <F f="groom.name">{g}</F>
+          </span>
+          <F f="bride.name">{b}</F>
+        </h1>
+        <p className="tpl-heading tpl-rise mt-3 text-[1.55rem] font-medium tabular-nums text-[#f0b36a]" style={d(240)}>
+          {date ? `${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}
+        </p>
+        <dl className="tpl-heading tpl-rise mx-auto mt-6 grid w-fit grid-cols-[auto_auto] gap-x-4 gap-y-1.5 text-left text-base leading-snug" style={d(340)}>
+          <Credit k="Nhà trai" v={parentsOf(data.groom)} />
+          <Credit k="Nhà gái" v={parentsOf(data.bride)} />
+          <Credit k="Giờ" v={date ? [`${date.time}, ${date.weekday}`] : []} />
+          <Credit k="Âm lịch" v={lunar ? [lunar] : []} />
+          <Credit k="Địa điểm" v={ev?.venue ? [ev.venue] : []} />
+          <Credit k="Khách mời" v={guestName ? [guestName] : []} />
+        </dl>
       </div>
     </header>
   );
@@ -811,31 +665,37 @@ export function SlateHero({ data, guestName }: SigProps) {
 export function ClapGate({ data, opening, onOpen }: GateProps) {
   const [hit, setHit] = useState(false);
   const [g, b] = names(data);
+  const date = formatDate(data.weddingDate);
+  const src = coverOf(data);
   const go = () => {
     if (hit || opening) return;
     setHit(true);
     setTimeout(onOpen, 260);
   };
-  // Đập xong, màn đen kéo lên và xuống như mở khung hình
-  const half = "absolute inset-x-0 h-[calc(50%+1px)] bg-[var(--hero-bg)] transition-transform delay-200 duration-700 ease-[cubic-bezier(.7,0,.2,1)]";
+  // Đập xong, hai nửa màn đen kéo ra như mở khung hình
+  const half = "absolute inset-x-0 h-[calc(50%+1px)] bg-[#0c0e11] transition-transform delay-200 duration-700 ease-[cubic-bezier(.7,0,.2,1)]";
   return (
-    <button type="button" onClick={go} aria-label="Đập clapper để mở thiệp" className="relative flex h-full w-full cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#f2c230] px-6 text-left text-[#f4f3ee] focus-visible:outline-none">
+    <button type="button" onClick={go} aria-label="Đập bảng quay phim để mở thiệp" className="relative flex h-full w-full cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#0c0e11] px-6 text-left text-white focus-visible:outline-none">
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      )}
       <span className={`${half} top-0`} style={{ transform: opening ? "translateY(-100%)" : undefined }} aria-hidden />
       <span className={`${half} bottom-0`} style={{ transform: opening ? "translateY(100%)" : undefined }} aria-hidden />
-      <span className={`relative block w-full max-w-[20rem] transition duration-300 ${opening ? "scale-110 opacity-0" : ""}`}>
+      <span className={`relative block w-full max-w-[21rem] transition duration-300 ${opening ? "opacity-0" : ""}`}>
         <ClapSticks up={!hit} />
-        <span className="mt-1 block border-2 border-[#f4f3ee]/35 bg-[#232528] p-4">
-          <span className="block text-sm text-[#f4f3ee]/75">Phim cưới</span>
-          <span className="tpl-heading mt-1 block text-[1.7rem] font-bold leading-tight text-[#f2c230]">
-            {g} &amp; {b}
+        <span className="block bg-[#23272c] px-4 pb-4 pt-5">
+          <span className="tpl-heading block text-[2.6rem] font-bold uppercase leading-[1.14] tracking-[-0.015em]">
+            {g}
+            <span className="block">{b}</span>
           </span>
-          <span className="mt-4 flex justify-between border-t-2 border-[#f4f3ee]/35 pt-3 font-semibold tabular-nums">
-            <span>Cảnh 01</span>
-            <span>Đúp 1/1</span>
+          <span className="tpl-heading mt-4 flex justify-between border-t border-white/40 pt-3 text-lg tabular-nums">
+            <span>Cảnh 1</span>
+            <span>{date ? `${date.day}.${date.month}.${date.year}` : ""}</span>
           </span>
         </span>
       </span>
-      <span className={`relative mt-8 text-lg font-semibold transition-opacity ${hit ? "opacity-0" : ""}`}>Chạm để hô “Diễn!”</span>
+      <span className={`relative mt-9 text-[17px] transition-opacity ${hit ? "opacity-0" : ""}`}>Chạm để bấm máy</span>
     </button>
   );
 }

@@ -19,7 +19,7 @@ function links(ev: WeddingEvent, data: InvitationData) {
   };
 }
 
-function EventLinks({ ev, data }: { ev: WeddingEvent; data: InvitationData }) {
+export function EventLinks({ ev, data }: { ev: WeddingEvent; data: InvitationData }) {
   const { map, cal } = links(ev, data);
   return (
     <div className="flex flex-wrap gap-2">
@@ -42,7 +42,7 @@ const people = (data: InvitationData) => [
   { role: "Cô dâu", p: data.bride, son: "Con gái" },
 ];
 
-const visibleEvents = (data: InvitationData) => data.events.filter((e) => e.title || e.venue || e.date);
+export const visibleEvents = (data: InvitationData) => data.events.filter((e) => e.title || e.venue || e.date);
 
 /* ======================= TẠP CHÍ ======================= */
 

@@ -6,7 +6,7 @@
  *  - pass    (Chuyến Bay Chung Đôi): thẻ lên tàu, mở bằng cách xé cuống vé
  *  - reveal  (Dấu Sáp Hẹn Ước):      bẻ dấu sáp, cào lớp nhũ để lộ ngày cưới
  *  - gazette (Báo Tin Vui):          trang nhất báo giấy, mở tờ báo gấp đôi
- *  - desk    (Bàn Gỗ Kỷ Niệm):       polaroid trên bàn gỗ, chạm để "rửa" ảnh
+ *  - desk    (Bàn Polaroid):          ảnh polaroid cỡ lớn, chạm để "rửa" ảnh
  *
  * Dùng chung dữ liệu thiệp (InvitationData) với mọi mẫu khác: tên, gia đình, sự kiện, âm lịch, ảnh.
  * Máy yếu / bật giảm chuyển động / tiết kiệm dữ liệu: màn mở thu gọn thành thẻ tên + nút "Mở thiệp".
@@ -16,37 +16,9 @@ import type { InvitationData } from "@/lib/invitation";
 import { isImmersive, useMode } from "./motion";
 import { F, formatDate, Img } from "./parts";
 import { BlocGate, CallGate, ClapGate, LampGate, LightsGate, PieceGate } from "./signature2";
-import { Cue, d, H, lunarOf, mainEvent, names, placeOf, type SigProps as Props } from "./signatureShared";
+import { d, H, lunarOf, mainEvent, names, parentsOf, type SigProps as Props } from "./signatureShared";
 
 export type GateKind = "ticket" | "wax" | "press" | "develop" | "tear" | "call" | "lights" | "piece" | "lamp" | "clap";
-
-/** Bỏ dấu tiếng Việt (mã sân bay, mã vạch). */
-const plain = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D");
-
-/** "Thành Công" → "TCO": 3 chữ in hoa như mã sân bay. */
-function code3(s: string) {
-  const words = plain(s).toUpperCase().replace(/[^A-Z ]/g, "").split(/\s+/).filter(Boolean);
-  const raw = words.length >= 2 ? words[0][0] + words[words.length - 1].slice(0, 2) : (words[0] ?? "");
-  return raw.padEnd(3, "X").slice(0, 3);
-}
-
-/** Máy yếu hoặc người dùng muốn ít chuyển động: dùng màn mở gọn. */
-export function useLiteMotion() {
-  const [lite, setLite] = useState(false);
-  useEffect(() => {
-    const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    // ?lite=1: xem thử màn mở gọn trên máy bình thường
-    const forced = new URLSearchParams(window.location.search).get("lite") === "1";
-    setLite(forced || reduce || !!n.connection?.saveData || (n.hardwareConcurrency ?? 8) <= 2 || (n.deviceMemory ?? 8) <= 2);
-  }, []);
-  return lite;
-}
 
 /** Mã vạch trang trí, sinh từ tên (cùng tên luôn ra cùng mã). */
 function Barcode({ seed, className = "" }: { seed: string; className?: string }) {
@@ -70,105 +42,86 @@ function Barcode({ seed, className = "" }: { seed: string; className?: string })
 }
 
 /* =====================================================================
- * 1. Chuyến Bay Chung Đôi — thẻ lên tàu
+ * 1. Chuyến Bay Chung Đôi: thẻ lên tàu đặt đè lên chân ảnh cưới
  * ===================================================================== */
+
+/** Hai lỗ bấm ở đường xé, khoét thật bằng mask để lộ nền phía sau: nửa tròn trên thân vé, nửa tròn trên cuống. */
+const punch = (y: "0" | "100%"): CSSProperties => {
+  const hole = (x: string) => `radial-gradient(circle 9px at ${x} ${y}, transparent 98%, #000)`;
+  const img = `${hole("0")}, ${hole("100%")}`;
+  return { WebkitMaskImage: img, WebkitMaskSize: "51% 100%", WebkitMaskPosition: "left, right", WebkitMaskRepeat: "no-repeat", maskImage: img, maskSize: "51% 100%", maskPosition: "left, right", maskRepeat: "no-repeat" };
+};
+const PASS_EDGE = punch("0");
+const PASS_BODY = punch("100%");
+
+function PassField({ k, children, className = "" }: { k: string; children: ReactNode; className?: string }) {
+  return (
+    <div className={className}>
+      <dt className="text-[13px] text-[var(--muted)]">{k}</dt>
+      <dd className="text-[17px] font-semibold leading-snug">{children}</dd>
+    </div>
+  );
+}
 
 export function PassHero({ data, guestName }: Props) {
   const date = formatDate(data.weddingDate);
   const [g, b] = names(data);
   const ev = mainEvent(data);
-  const from = placeOf(data.groom.address) || "Nhà trai";
-  const to = placeOf(data.bride.address) || "Nhà gái";
-  const flight = `TC ${date ? date.day + date.month : "0000"}`;
   const lunar = lunarOf(data);
   return (
-    <header
-      className={`relative flex ${H} flex-col items-center justify-center overflow-hidden bg-[var(--hero-bg)] px-4 py-14 text-[var(--hero-text)]`}
-      style={{ backgroundImage: "repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.035) 46px 48px), radial-gradient(120% 70% at 50% 110%, rgba(255,255,255,.08), transparent 60%)" }}
-    >
-      <p className="tpl-rise text-[11px] font-semibold uppercase tracking-[0.4em] text-[var(--primary)]">
-        <F f="headline">{data.headline || "Save the date"}</F>
-      </p>
-      <article
-        className="tpl-rise relative mt-6 w-full max-w-[22rem] overflow-hidden rounded-[22px] bg-[var(--surface)] text-[var(--text)] shadow-[0_40px_80px_-30px_rgba(0,0,0,.6)]"
-        style={d(180)}
-        aria-label="Thẻ lên tàu của khách mời"
-      >
-        <div className="flex items-center justify-between bg-[var(--primary)] px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.25em] text-[var(--on-primary)]">
-          <span>TCW Air · Thẻ lên tàu</span>
-          <span>{flight}</span>
-        </div>
-        <div className="px-5 pt-5">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--muted)]">Khởi hành</p>
-              <p className="tpl-heading text-[2.6rem] font-bold leading-none tracking-tight">{code3(g)}</p>
-              <p className="mt-1 truncate text-xs text-[var(--muted)]">{from}</p>
-            </div>
-            <svg viewBox="0 0 64 24" className="mb-6 h-5 w-14 text-[var(--primary)]" aria-hidden>
-              <path d="M2 18 Q32 -4 62 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" />
-              <path d="M30 6l6 2-6 2z" fill="currentColor" />
-            </svg>
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--muted)]">Đến</p>
-              <p className="tpl-heading text-[2.6rem] font-bold leading-none tracking-tight">{code3(b)}</p>
-              <p className="mt-1 truncate text-xs text-[var(--muted)]">{to}</p>
-            </div>
+    <header className={`relative flex ${H} flex-col bg-[var(--hero-bg)] text-[var(--text)]`}>
+      <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="h-[56svh] min-h-[22rem] w-full" />
+      <article className="tpl-rise relative z-10 mx-auto -mt-20 mb-10 w-[calc(100%-2rem)] max-w-[27rem]" style={d(150)} aria-label="Thẻ lên tàu của khách mời">
+        <div className="rounded-t-[10px] bg-[var(--surface)] px-5 pb-6" style={PASS_BODY}>
+          <div className="-mx-5 flex items-center justify-between rounded-t-[10px] bg-[var(--primary)] px-5 py-3 text-[15px] font-medium text-[var(--on-primary)]">
+            <span>Thẻ lên tàu</span>
+            <span>
+              <F f="headline">{data.headline}</F>
+            </span>
           </div>
-          <h1 className="tpl-script mt-5 text-center text-[2.4rem] leading-[1.05] text-[var(--primary)]">
-            <F f="groom.name">{g}</F>
-            <span className="mx-2 text-[0.7em] opacity-80">&amp;</span>
-            <F f="bride.name">{b}</F>
+          <h1 className="tpl-heading mt-5 font-semibold leading-[1.02] text-[var(--primary)]">
+            <span className="block text-[13px] font-normal text-[var(--muted)] [font-family:var(--f-body)]">Từ</span>
+            <span className="block text-[3.4rem]">
+              <F f="groom.name">{g}</F>
+            </span>
+            <span className="mt-3 block text-[13px] font-normal text-[var(--muted)] [font-family:var(--f-body)]">Đến</span>
+            <span className="block text-[3.4rem]">
+              <F f="bride.name">{b}</F>
+            </span>
           </h1>
-          <dl className="mt-5 grid grid-cols-3 gap-x-3 gap-y-3 border-t border-dashed border-[var(--muted)]/40 pt-4 text-sm">
-            {[
-              ["Ngày bay", date ? `${date.day}.${date.month}.${date.year}` : "Sắp công bố"],
-              ["Lên tàu", date?.time ?? "--:--"],
-              ["Thứ", date?.weekday ?? "—"],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt className="text-[10px] uppercase tracking-[0.18em] text-[var(--muted)]">{k}</dt>
-                <dd className="font-semibold">{v}</dd>
-              </div>
-            ))}
-            <div className="col-span-3">
-              <dt className="text-[10px] uppercase tracking-[0.18em] text-[var(--muted)]">Cổng</dt>
-              <dd className="font-semibold">{ev?.venue || "Cổng hạnh phúc"}</dd>
-            </div>
+          <dl className="mt-6 grid grid-cols-[1.5fr_1fr] gap-x-4 gap-y-4 border-t border-[var(--text)]/20 pt-4">
+            <PassField k="Ngày">{date ? `${date.weekday}, ${date.day}.${date.month}.${date.year}` : "Sẽ báo sau"}</PassField>
+            <PassField k="Giờ">{date?.time ?? "Sẽ báo sau"}</PassField>
+            {ev?.venue && (
+              <PassField k="Nơi đón khách" className="col-span-2">
+                {ev.venue}
+              </PassField>
+            )}
+            {lunar && (
+              <PassField k="Âm lịch" className="col-span-2">
+                {lunar}
+              </PassField>
+            )}
           </dl>
-          {lunar && <p className="mt-3 text-xs italic text-[var(--muted)]">{lunar}</p>}
         </div>
-        {/* Cuống vé */}
-        <div className="relative mt-5 border-t-2 border-dashed border-[var(--hero-bg)]/25 px-5 pb-5 pt-4">
-          <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[var(--hero-bg)]" aria-hidden />
-          <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[var(--hero-bg)]" aria-hidden />
-          <div className="flex items-end justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-[var(--muted)]">Hành khách · Ghế</p>
-              <p className="tpl-heading truncate text-lg font-bold">{guestName || "Khách quý của chúng mình"}</p>
-              <p className="text-xs text-[var(--muted)]">Ghế 1A · Hạng thương gia tình thân</p>
-            </div>
-            <Barcode seed={`${g}${b}`} className="h-10 w-24 shrink-0 text-[var(--text)]" />
+        <div className="flex items-end justify-between gap-5 rounded-b-[10px] bg-[var(--surface)] px-5 pb-5 pt-5" style={PASS_EDGE}>
+          <span className="absolute inset-x-4 border-t-2 border-dotted border-[var(--text)]/30" style={{ marginTop: "-1px", alignSelf: "flex-start", transform: "translateY(-1.25rem)" }} aria-hidden />
+          <div className="min-w-0">
+            <p className="text-[13px] text-[var(--muted)]">Khách mời</p>
+            <p className="text-lg font-semibold leading-snug">{guestName || "Quý khách"}</p>
           </div>
+          <Barcode seed={`${g}${b}`} className="h-12 w-28 shrink-0 text-[var(--text)]" />
         </div>
       </article>
-      {data.coverPhoto && (
-        <div className="tpl-rise mt-6 w-full max-w-[22rem] overflow-hidden rounded-2xl ring-1 ring-white/15" style={d(420)}>
-          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[16/10] w-full" />
-        </div>
-      )}
-      <div className="mt-8">
-        <Cue light />
-      </div>
     </header>
   );
 }
 
 /* =====================================================================
- * 2. Dấu Sáp Hẹn Ước — thẻ cào lộ ngày cưới
+ * 2. Dấu Sáp Hẹn Ước: thiệp in chữ trang trọng, cào để lộ ngày cưới
  * ===================================================================== */
 
-/** Lớp nhũ vàng phủ lên ngày cưới: cào bằng ngón tay / chuột, hoặc bấm "Hiện ngày". */
+/** Lớp phủ phủ lên ngày cưới: cào bằng ngón tay / chuột, hoặc bấm "Hiện ngày". */
 function ScratchCard({ children, label }: { children: ReactNode; label: string }) {
   const mode = useMode();
   const lite = useLiteMotion();
@@ -188,24 +141,23 @@ function ScratchCard({ children, label }: { children: ReactNode; label: string }
       cv.height = Math.round(r.height * dpr);
       const ctx = cv.getContext("2d")!;
       ctx.scale(dpr, dpr);
-      const g = ctx.createLinearGradient(0, 0, r.width, r.height);
-      g.addColorStop(0, "#b8913f");
-      g.addColorStop(0.45, "#f1d58a");
-      g.addColorStop(0.55, "#e7c36a");
-      g.addColorStop(1, "#9d7631");
-      ctx.fillStyle = g;
+      // Lớp phủ in vân guilloche như thẻ cào thật: nền đỏ rượu, nét mảnh, không giả ánh kim
+      ctx.fillStyle = "#7a1722";
       ctx.fillRect(0, 0, r.width, r.height);
-      // Vân nhũ
-      ctx.globalAlpha = 0.18;
-      for (let i = 0; i < 160; i++) {
-        ctx.fillStyle = i % 2 ? "#fff" : "#6b4c1c";
-        ctx.fillRect(Math.random() * r.width, Math.random() * r.height, 1.5, 1.5);
+      ctx.strokeStyle = "rgba(255,236,224,.2)";
+      ctx.lineWidth = 0.7;
+      for (let k = 0; k < 14; k++) {
+        ctx.beginPath();
+        for (let x = 0; x <= r.width; x += 3) ctx.lineTo(x, r.height / 2 + Math.sin(x / 19 + k * 0.45) * (r.height * 0.42) * Math.cos(x / 83 + k * 0.22));
+        ctx.stroke();
       }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "rgba(60,40,12,.78)";
-      ctx.font = "600 13px system-ui, sans-serif";
+      ctx.font = "500 16px 'EB Garamond', serif";
       ctx.textAlign = "center";
-      ctx.fillText(label.toUpperCase(), r.width / 2, r.height / 2 + 4);
+      const w = ctx.measureText(label).width + 36;
+      ctx.fillStyle = "#7a1722";
+      ctx.fillRect(r.width / 2 - w / 2, r.height / 2 - 18, w, 36);
+      ctx.fillStyle = "#fbeee6";
+      ctx.fillText(label, r.width / 2, r.height / 2 + 5);
     };
     paint();
     const ro = new ResizeObserver(paint);
@@ -247,7 +199,7 @@ function ScratchCard({ children, label }: { children: ReactNode; label: string }
             onPointerMove={scratch}
             aria-hidden
           />
-          <button type="button" onClick={() => setDone(true)} className="absolute -bottom-12 left-1/2 min-h-10 -translate-x-1/2 cursor-pointer rounded-full border border-[var(--primary)]/40 px-4 text-xs font-semibold text-[var(--primary)]">
+          <button type="button" onClick={() => setDone(true)} className="absolute -bottom-12 left-1/2 min-h-11 -translate-x-1/2 cursor-pointer px-4 text-[15px] text-[var(--primary)] underline underline-offset-4">
             Hiện ngày cưới
           </button>
         </>
@@ -256,226 +208,261 @@ function ScratchCard({ children, label }: { children: ReactNode; label: string }
   );
 }
 
-/** Dấu sáp: hình tròn sáp đỏ, chữ lồng tên ở giữa. */
-function WaxSeal({ monogram, className = "", style }: { monogram: string; className?: string; style?: CSSProperties }) {
+const monoOf = (data: InvitationData) => {
+  const first = (s: string) => (s.trim().split(/\s+/).pop() ?? s)[0] ?? "";
+  const [g, b] = names(data);
+  return [first(g), first(b)] as const;
+};
+
+/** Dấu sáp: mép chảy không đều, vành ép lõm, hai chữ cái dập nổi. */
+function WaxSeal({ mono, className = "", style }: { mono: readonly [string, string]; className?: string; style?: CSSProperties }) {
+  const letter: CSSProperties = { fontFamily: "'Cormorant Garamond', serif", fontSize: 37, fontWeight: 500 };
   return (
-    <div
-      className={`grid place-items-center rounded-full text-[#f3d9c4] shadow-[inset_0_-6px_12px_rgba(0,0,0,.35),inset_0_6px_10px_rgba(255,255,255,.18),0_10px_24px_-8px_rgba(60,0,0,.6)] ${className}`}
-      style={{ background: "radial-gradient(circle at 35% 30%, #b13a3f, #8a1d24 55%, #5e0f16)", ...style }}
-      aria-hidden
-    >
-      <div className="grid h-[72%] w-[72%] place-items-center rounded-full border-2 border-[#f3d9c4]/35">
-        <span className="tpl-script text-[1.9em] leading-none">{monogram}</span>
-      </div>
-    </div>
+    <svg viewBox="0 0 120 120" className={className} style={{ filter: "drop-shadow(0 3px 4px rgba(50,8,12,.35))", ...style }} aria-hidden>
+      <path d="M60 4c13-2 21 4 31 9 11 6 17 12 20 24 3 11 7 19 4 31-3 11-7 19-15 28-9 9-17 17-31 18-12 2-22 3-33-3C24 105 15 99 9 87 4 76 2 66 5 54c2-12 6-21 14-31C28 13 46 6 60 4z" fill="#7a1722" />
+      <path d="M60 4c13-2 21 4 31 9 11 6 17 12 20 24 3 11 7 19 4 31" fill="none" stroke="#b34a52" strokeWidth="2.2" strokeLinecap="round" opacity=".7" />
+      <circle cx="60" cy="59" r="41" fill="#6c121d" />
+      <path d="M20 66A41 41 0 0 1 60 18a41 41 0 0 1 32 15" fill="none" stroke="#4b0a12" strokeWidth="2" />
+      <path d="M100 53a41 41 0 0 1-72 33" fill="none" stroke="#a83f48" strokeWidth="1.6" opacity=".8" />
+      {[
+        ["#3f070e", -0.9],
+        ["#b9606a", 0.9],
+        ["#8a2430", 0],
+      ].map(([c, o]) => (
+        <g key={String(c)} fill={String(c)} transform={`translate(${o} ${o})`} textAnchor="middle">
+          <text x="46" y="71" style={letter}>
+            {mono[0]}
+          </text>
+          <text x="75" y="71" style={letter}>
+            {mono[1]}
+          </text>
+        </g>
+      ))}
+    </svg>
   );
 }
 
-const monoOf = (data: InvitationData) => {
-  const [g, b] = names(data);
-  const first = (s: string) => (s.trim().split(/\s+/).pop() ?? s)[0] ?? "";
-  return `${first(g)}${first(b)}`;
-};
+function Family({ k, people }: { k: string; people: string[] }) {
+  return (
+    <div>
+      <p className="text-[15px] italic text-[var(--muted)]">{k}</p>
+      {people.map((x) => (
+        <p key={x} className="text-[17px] leading-snug">
+          {x}
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export function RevealHero({ data, guestName }: Props) {
   const date = formatDate(data.weddingDate);
   const [g, b] = names(data);
   const ev = mainEvent(data);
   const lunar = lunarOf(data);
+  const [pg, pb] = [parentsOf(data.groom), parentsOf(data.bride)];
   return (
-    <header
-      className={`relative flex ${H} flex-col items-center justify-center overflow-hidden bg-[var(--hero-bg)] px-5 py-16 text-center text-[var(--hero-text)]`}
-      style={{ backgroundImage: "radial-gradient(90% 60% at 50% 0%, rgba(255,255,255,.55), transparent 65%), repeating-linear-gradient(0deg, rgba(80,50,20,.03) 0 1px, transparent 1px 4px)" }}
-    >
-      <WaxSeal monogram={monoOf(data)} className="tpl-rise h-16 w-16 text-[15px]" />
-      <p className="tpl-rise mt-6 text-[11px] uppercase tracking-[0.42em] opacity-70" style={d(150)}>
-        <F f="headline">{data.headline || "Trân trọng báo tin"}</F>
-      </p>
-      {data.coverPhoto && (
-        <div className="tpl-rise mt-6 w-[min(72%,17rem)] overflow-hidden rounded-t-full border-[6px] border-[var(--surface)] shadow-[0_24px_50px_-28px_rgba(60,30,10,.6)]" style={d(260)}>
-          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[3/4] w-full" />
-        </div>
-      )}
-      <h1 className="tpl-script tpl-rise mt-6 flex flex-col text-[3rem] leading-[1] text-[var(--primary)]" style={d(380)}>
-        <F f="groom.name">{g}</F>
-        <span className="my-1 text-[0.55em] text-[var(--hero-text)]">cùng</span>
-        <F f="bride.name">{b}</F>
-      </h1>
-      <div className="tpl-rise mt-8 w-full max-w-[19rem] pb-12" style={d(520)}>
-        <ScratchCard label="Cào để xem ngày cưới">
-          <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] px-4 py-5 shadow-sm">
-            <p className="text-[10px] uppercase tracking-[0.35em] text-[var(--muted)]">{date?.weekday ?? "Ngày chung đôi"}</p>
-            <p className="tpl-heading mt-1 text-4xl tabular-nums">{date ? `${date.day} · ${date.month} · ${date.year}` : "Sắp công bố"}</p>
-            {lunar && <p className="mt-1 text-xs italic text-[var(--muted)]">{lunar}</p>}
-            {(date?.time || ev?.venue) && (
-              <p className="mt-2 text-sm">
-                {date?.time}
-                {date?.time && ev?.venue ? " · " : ""}
-                {ev?.venue}
-              </p>
-            )}
+    <header className={`relative flex ${H} flex-col items-center bg-[var(--hero-bg)] pb-14 text-center text-[var(--hero-text)]`}>
+      <div className="w-full px-6 pb-9 pt-16">
+        <p className="tpl-rise text-[17px] italic">
+          <F f="headline">{data.headline}</F>
+        </p>
+        <h1 className="tpl-heading tpl-rise mt-4 text-[3.9rem] font-normal leading-[0.98] tracking-[-0.01em] text-[var(--primary)]" style={d(120)}>
+          <F f="groom.name">{g}</F>
+          <span className="block text-[0.5em] italic leading-[1.3] text-[var(--hero-text)]">và</span>
+          <F f="bride.name">{b}</F>
+        </h1>
+      </div>
+      <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[4/5] max-h-[44rem] w-full max-w-[34rem]" />
+      <div className="tpl-rise relative z-10 -mt-20 w-[calc(100%-3rem)] max-w-[23rem] pb-14" style={d(260)}>
+        <ScratchCard label="Cào nhẹ để xem ngày cưới">
+          <div className="bg-[var(--surface)] px-5 py-7">
+            <p className="text-[17px]">{date ? `${date.time}, ${date.weekday}` : "Ngày cưới"}</p>
+            <p className="tpl-heading mt-1 text-[2.9rem] leading-none tabular-nums text-[var(--primary)]">{date ? `${date.day}.${date.month}.${date.year}` : "Sẽ báo sau"}</p>
+            {lunar && <p className="mt-3 text-[15px] italic text-[var(--muted)]">{lunar}</p>}
           </div>
         </ScratchCard>
       </div>
+      {(pg.length > 0 || pb.length > 0) && (
+        <div className="mt-6 grid w-full max-w-[27rem] grid-cols-2 gap-4 px-6">
+          <Family k="Nhà trai" people={pg} />
+          <Family k="Nhà gái" people={pb} />
+        </div>
+      )}
+      {ev?.venue && <p className="mt-6 px-8 text-[17px]">{ev.venue}</p>}
       {guestName && (
-        <p className="tpl-rise text-sm" style={d(800)}>
-          <span className="block text-[11px] uppercase tracking-[0.35em] opacity-70">Trân trọng kính mời</span>
-          <span className="tpl-heading mt-1 block text-xl">{guestName}</span>
+        <p className="mt-6 px-8 text-[17px]">
+          Trân trọng kính mời <span className="tpl-heading block text-[1.7rem] leading-snug text-[var(--primary)]">{guestName}</span>
         </p>
       )}
-      <div className="mt-8">
-        <Cue />
-      </div>
     </header>
   );
 }
 
 /* =====================================================================
- * 3. Báo Tin Vui — trang nhất báo giấy
+ * 3. Báo Tin Vui: trang nhất in hai màu trên giấy báo hồng
  * ===================================================================== */
+
+/** Đầu báo: tên tờ báo, ngày ra báo. Dùng chung cho màn mở và trang nhất. */
+function Masthead({ date, lunar }: { date: Dt; lunar?: string }) {
+  return (
+    <>
+      <p className="tpl-heading text-center text-[clamp(3.1rem,16.5cqw,6.4rem)] font-semibold leading-[1.05] tracking-[-0.035em]">Báo Tin Vui</p>
+      <div className="mt-1 flex justify-between gap-4 border-y border-current py-1.5 text-[13px] leading-snug">
+        <span className="shrink-0">{date ? `${date.weekday}, ${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}</span>
+        {lunar && <span className="text-right [text-wrap:balance]">{lunar}</span>}
+      </div>
+    </>
+  );
+}
 
 export function GazetteHero({ data, guestName }: Props) {
   const date = formatDate(data.weddingDate);
   const [g, b] = names(data);
-  const lunar = lunarOf(data);
   const events = data.events.filter((e) => e.title || e.venue).slice(0, 3);
-  const issue = date ? `Số ${date.day}${date.month} · ${date.weekday}, ${date.day}.${date.month}.${date.year}` : "Số đặc biệt";
+  const [pg, pb] = [parentsOf(data.groom), parentsOf(data.bride)];
   return (
-    <header
-      className={`relative flex ${H} flex-col items-center justify-center bg-[var(--hero-bg)] px-4 py-12 text-[var(--hero-text)]`}
-      style={{ backgroundImage: "radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px)", backgroundSize: "3px 3px" }}
-    >
-      <article className="w-full max-w-[34rem]">
-        <div className="tpl-rise flex items-center justify-between border-b border-current/60 pb-1.5 text-[10px] uppercase tracking-[0.18em]">
-          <span>{issue}</span>
-          <span className="hidden @md:inline">Giá: một lời chúc</span>
-        </div>
-        <p className="tpl-heading tpl-rise mt-2 text-center text-[clamp(2.6rem,13cqw,4.6rem)] font-black uppercase leading-[0.9] tracking-tight" style={d(80)}>
-          Báo Tin Vui
-        </p>
-        <div className="tpl-rise mt-2 border-y-[3px] border-double border-current py-1 text-center text-[10px] uppercase tracking-[0.3em]" style={d(140)}>
-          Đặc san ngày chung đôi{lunar ? ` · ${lunar}` : ""}
-        </div>
-        <h1 className="tpl-heading tpl-rise mt-5 text-center text-[clamp(1.7rem,8cqw,2.6rem)] font-bold leading-[1.08]" style={d(240)}>
-          <F f="groom.name">{g}</F> &amp; <F f="bride.name">{b}</F> về chung một nhà
+    <header className={`relative flex ${H} flex-col items-center bg-[var(--hero-bg)] px-4 pb-14 pt-8 text-[var(--hero-text)] @container`}>
+      <article className="w-full max-w-[44rem]">
+        <Masthead date={date} lunar={lunarOf(data)} />
+        <h1 className="tpl-heading tpl-rise mt-5 text-[clamp(2.5rem,12.4cqw,5rem)] font-semibold leading-[1.02] tracking-[-0.025em]" style={d(100)}>
+          <F f="groom.name">{g}</F> cưới <F f="bride.name">{b}</F>
         </h1>
-        <p className="tpl-rise mx-auto mt-3 max-w-[28rem] text-center text-[15px] italic leading-relaxed opacity-85" style={d(320)}>
-          <F f="invitationText">{data.invitationText}</F>
-        </p>
-        <div className="tpl-rise mt-5 grid gap-4 border-t border-current/50 pt-4 @md:grid-cols-[1.25fr_1fr]" style={d(420)}>
-          <figure>
-            {data.coverPhoto ? (
-              <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[4/3] w-full [filter:grayscale(.15)_contrast(1.05)]" />
-            ) : (
-              <div className="aspect-[4/3] w-full bg-current/10" />
+        <figure className="mt-5">
+          {/* In một màu mực trên giấy hồng: ảnh đen trắng nhân với nền */}
+          <Img src={data.coverPhoto} alt="Ảnh cưới của cô dâu và chú rể" eager fk="cover" position={data.photoPos.cover} className="aspect-[5/6] w-full mix-blend-multiply [filter:grayscale(1)_contrast(1.12)_brightness(1.06)] @xl:aspect-[3/2]" />
+          <figcaption className="mt-2 text-[13px]">
+            {g} và {b}. <F f="headline">{data.headline}</F>.
+          </figcaption>
+        </figure>
+        <div className="mt-6 grid gap-x-7 gap-y-6 @xl:grid-cols-[1.4fr_1fr]">
+          <div>
+            <p className="text-[17px] leading-[1.6] first-letter:float-left first-letter:mr-2 first-letter:text-[3.7rem] first-letter:font-semibold first-letter:leading-[0.86] first-letter:text-[var(--primary)]">{data.invitationText}</p>
+            {(pg.length > 0 || pb.length > 0) && (
+              <div className="mt-5 grid grid-cols-2 gap-4 border-t border-current/40 pt-3 text-[15px] leading-snug">
+                {[
+                  ["Nhà trai", pg],
+                  ["Nhà gái", pb],
+                ].map(([k, list]) => (
+                  <div key={k as string}>
+                    <p className="font-semibold text-[var(--primary)]">{k}</p>
+                    {(list as string[]).map((x) => (
+                      <p key={x}>{x}</p>
+                    ))}
+                  </div>
+                ))}
+              </div>
             )}
-            <figcaption className="mt-1.5 text-[11px] italic opacity-70">Ảnh: Cô dâu chú rể trong ngày chụp ảnh cưới.</figcaption>
-          </figure>
-          <div className="space-y-3 text-sm leading-relaxed @md:border-l @md:border-current/40 @md:pl-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--primary)]">Lịch đưa tin</p>
-            {events.length ? (
-              events.map((e) => {
+          </div>
+          {events.length > 0 && (
+            <div className="border-t-[3px] border-current pt-3 @xl:border-l @xl:border-t-0 @xl:border-current/40 @xl:pl-6 @xl:pt-0">
+              {events.map((e) => {
                 const ed = formatDate(e.date);
                 return (
-                  <div key={e.id} className="border-b border-dotted border-current/40 pb-2 last:border-0">
-                    <p className="font-bold">{e.title}</p>
-                    <p className="opacity-80">
-                      {ed ? `${ed.time} · ${ed.day}.${ed.month}` : ""}
-                      {e.venue ? ` — ${e.venue}` : ""}
+                  <div key={e.id} className="border-b border-current/40 py-3 first:pt-0 last:border-0">
+                    <p className="tpl-heading text-[1.45rem] font-semibold leading-tight">{e.title}</p>
+                    <p className="mt-1 text-[15px] leading-snug">
+                      {ed && (
+                        <span className="font-semibold">
+                          {ed.time}, {ed.day}.{ed.month}.{ed.year}
+                          <br />
+                        </span>
+                      )}
+                      {e.venue}
                     </p>
                   </div>
                 );
-              })
-            ) : (
-              <p className="opacity-70">Chi tiết sẽ đăng ở số sau.</p>
-            )}
-            <p className="pt-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--primary)]">Thời tiết tình yêu</p>
-            <p className="opacity-80">Nắng đẹp cả ngày, xác suất hạnh phúc 100%.</p>
-          </div>
+              })}
+            </div>
+          )}
         </div>
-        <p className="tpl-rise mt-5 border-t border-current/60 pt-2 text-center text-xs uppercase tracking-[0.25em]" style={d(560)}>
-          Kính mời {guestName || "quý độc giả"} đến chung vui
-        </p>
+        {guestName && <p className="mt-6 border-t border-current pt-3 text-[17px]">Kính mời {guestName} đến chung vui cùng hai gia đình.</p>}
       </article>
-      <div className="mt-8">
-        <Cue />
-      </div>
     </header>
   );
 }
 
 /* =====================================================================
- * 4. Bàn Gỗ Kỷ Niệm — polaroid trên bàn gỗ
+ * 4. Bàn Polaroid: một tấm lớn, hai tấm lấp ló ngoài mép
  * ===================================================================== */
 
-const WOOD: CSSProperties = {
-  backgroundColor: "#7a5638",
-  backgroundImage:
-    "repeating-linear-gradient(92deg, rgba(0,0,0,.06) 0 2px, transparent 2px 9px), repeating-linear-gradient(88deg, rgba(255,255,255,.04) 0 1px, transparent 1px 23px), radial-gradient(140% 90% at 50% 10%, rgba(255,230,190,.25), transparent 60%)",
-};
-
-function Polaroid({ src, caption, className = "", style, fk, onClick, raised }: { src: string; caption?: ReactNode; className?: string; style?: CSSProperties; fk?: string; onClick?: () => void; raised?: boolean }) {
+function Polaroid({ src, caption, className = "", style, fk, position, onClick }: { src: string; caption?: ReactNode; className?: string; style?: CSSProperties; fk?: string; position?: string; onClick?: () => void }) {
   return (
-    <figure
-      onClick={onClick}
-      className={`absolute bg-[#fbf9f4] p-2.5 pb-10 shadow-[0_18px_30px_-12px_rgba(40,20,5,.55)] transition-transform duration-300 ${onClick ? "cursor-pointer" : ""} ${raised ? "z-20 scale-[1.04]" : ""} ${className}`}
-      style={style}
-    >
-      <span className="absolute -top-3 left-1/2 h-6 w-16 -translate-x-1/2 rotate-[-4deg] bg-[#f3e6c4]/80 shadow-sm" aria-hidden />
-      {src ? <Img src={src} alt="Ảnh cưới" fk={fk} className="aspect-square w-full" /> : <div className="aspect-square w-full bg-zinc-300" />}
-      {caption && <figcaption className="tpl-script absolute inset-x-2 bottom-2 truncate text-center text-lg leading-tight text-[#3a2f26]">{caption}</figcaption>}
+    <figure onClick={onClick} className={`bg-[#f7f7f4] p-[5.5%] pb-0 shadow-[-10px_16px_26px_-10px_rgba(24,38,48,.45)] ${className}`} style={style}>
+      {src ? <Img src={src} alt="Ảnh cưới" fk={fk} position={position} eager className="aspect-[79/80] w-full" /> : <div className="aspect-[79/80] w-full bg-zinc-300" />}
+      <figcaption className="flex h-[3.6em] items-center justify-center truncate px-2 text-center text-[1.45rem] leading-tight text-[#28323a]" style={{ fontFamily: "'Patrick Hand', var(--f-script)" }}>
+        {caption}
+      </figcaption>
     </figure>
   );
 }
 
 export function DeskHero({ data, guestName }: Props) {
+  const thumb = useMode() === "thumb";
   const date = formatDate(data.weddingDate);
   const [g, b] = names(data);
+  const ev = mainEvent(data);
   const lunar = lunarOf(data);
-  const pics = [data.coverPhoto, data.gallery[1] ?? data.gallery[0] ?? "", data.gallery[2] ?? data.gallery[0] ?? ""];
+  const all = [data.coverPhoto, ...data.gallery].filter((x, i, a) => x && a.indexOf(x) === i);
+  // Chạm vào tấm phía sau để đưa lên trên cùng
   const [top, setTop] = useState(0);
+  const at = [
+    { left: "9%", top: "13%", width: "80%", rotate: "-2.5deg" },
+    { left: "50%", top: "-7%", width: "62%", rotate: "7deg" },
+    { left: "-26%", top: "46%", width: "60%", rotate: "-11deg" },
+  ];
   return (
-    <header className={`relative flex ${H} flex-col items-center justify-center overflow-hidden px-4 py-14 text-[#f6efe3]`} style={WOOD}>
-      <div className="relative mx-auto aspect-[4/5] w-full max-w-[24rem]">
-        {/* Vòng cà phê */}
-        <span className="absolute right-[4%] top-[2%] h-24 w-24 rounded-full border-[5px] border-[#4a2f1c]/25" aria-hidden />
-        <Polaroid src={pics[1]} className="tpl-rise left-[2%] top-[6%] w-[44%]" style={{ ...d(200), rotate: "-9deg" }} raised={top === 1} onClick={() => setTop(1)} caption="Ngày đầu" />
-        <Polaroid src={pics[2]} className="tpl-rise right-[2%] top-[16%] w-[42%]" style={{ ...d(320), rotate: "8deg" }} raised={top === 2} onClick={() => setTop(2)} caption="Mãi sau" />
-        <Polaroid
-          src={pics[0]}
-          fk="cover"
-          className="tpl-rise left-[16%] top-[30%] z-10 w-[64%]"
-          style={{ ...d(80), rotate: "-2deg" }}
-          raised={top === 0}
-          onClick={() => setTop(0)}
-          caption={
-            <>
-              <F f="groom.name">{g}</F> &amp; <F f="bride.name">{b}</F>
-            </>
-          }
-        />
-        {/* Giấy nhớ */}
-        <div className="tpl-rise absolute -bottom-[17%] right-[0%] z-30 w-[46%] rotate-[4deg] bg-[#f6e27a] p-3 text-[#3a2f26] shadow-[0_12px_24px_-10px_rgba(40,20,5,.6)]" style={d(520)}>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-70">Nhớ nhé!</p>
-          <p className="tpl-heading mt-1 text-2xl font-bold leading-none tabular-nums">{date ? `${date.day}.${date.month}` : "--.--"}</p>
-          <p className="text-xs">{date ? `${date.weekday}, ${date.time}` : "Sắp công bố"}</p>
-          {lunar && <p className="mt-1 text-[11px] italic leading-snug opacity-80">{lunar}</p>}
-        </div>
+    <header className={`relative flex ${H} flex-col overflow-hidden bg-[var(--hero-bg)] text-[var(--hero-text)]`}>
+      <div className="relative mx-auto mt-10 aspect-[10/12.4] w-full max-w-[29rem]">
+        {[2, 1, 0].map((i) =>
+          all[i] || i === 0 ? (
+            <Polaroid
+              key={i}
+              src={all[i] ?? ""}
+              fk={i === 0 ? "cover" : undefined}
+              position={i === 0 ? data.photoPos.cover : undefined}
+              className={`absolute ${thumb ? "" : "cursor-pointer"}`}
+              style={{ ...at[i], zIndex: top === i ? 5 : i === 0 ? 3 : 1 }}
+              onClick={() => setTop(i)}
+              caption={i === 0 ? date?.short.replace(/ /g, "") : ""}
+            />
+          ) : null,
+        )}
       </div>
-      <p className="tpl-rise mt-24 text-center text-[11px] uppercase tracking-[0.38em] text-[#f6efe3]/80" style={d(700)}>
-        <F f="headline">{data.headline || "Save the date"}</F>
-      </p>
-      {guestName && (
-        <p className="tpl-rise mt-3 text-center" style={d(820)}>
-          <span className="text-xs opacity-80">Gửi </span>
-          <span className="tpl-script text-2xl">{guestName}</span>
+      <div className="relative z-10 mx-auto w-full max-w-[29rem] px-6 pb-12 pt-10">
+        <h1 className="tpl-heading tpl-rise text-[3.1rem] font-semibold leading-[1.05] tracking-[-0.02em]" style={d(200)}>
+          <span className="block">
+            <F f="groom.name">{g}</F> &amp;
+          </span>
+          <F f="bride.name">{b}</F>
+        </h1>
+        <p className="tpl-rise mt-3 text-[17px]" style={d(280)}>
+          <F f="headline">{data.headline}</F>
         </p>
-      )}
-      <div className="mt-8">
-        <Cue light />
+        <div className="tpl-rise mt-5 border-t border-current/30 pt-4 text-[17px] leading-relaxed" style={d(340)}>
+          <p className="font-semibold">{date ? `${date.time}, ${date.weekday} ${date.day}.${date.month}.${date.year}` : "Ngày cưới sẽ báo sau"}</p>
+          {lunar && <p>{lunar}</p>}
+          {ev?.venue && <p>{ev.venue}</p>}
+          {guestName && <p className="mt-3">Mời {guestName} đến chung vui.</p>}
+        </div>
       </div>
     </header>
   );
+}
+
+type Dt = ReturnType<typeof formatDate>;
+
+/** Máy yếu hoặc người dùng muốn ít chuyển động: dùng màn mở gọn. */
+export function useLiteMotion() {
+  const [lite, setLite] = useState(false);
+  useEffect(() => {
+    const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // ?lite=1: xem thử màn mở gọn trên máy bình thường
+    const forced = new URLSearchParams(window.location.search).get("lite") === "1";
+    setLite(forced || reduce || !!n.connection?.saveData || (n.hardwareConcurrency ?? 8) <= 2 || (n.deviceMemory ?? 8) <= 2);
+  }, []);
+  return lite;
 }
 
 /* =====================================================================
@@ -525,7 +512,7 @@ export function SignatureGate({ kind, data, guestName, onOpen }: { kind: GateKin
       ) : kind === "wax" ? (
         <WaxGate data={data} opening={opening} guestName={guestName} onOpen={() => open(1300)} />
       ) : kind === "press" ? (
-        <PressGate g={g} b={b} date={date} opening={opening} onOpen={() => open(1200)} />
+        <PressGate data={data} date={date} opening={opening} onOpen={() => open(1200)} />
       ) : kind === "tear" ? (
         <BlocGate data={data} opening={opening} onOpen={() => open(850)} />
       ) : kind === "call" ? (
@@ -542,7 +529,7 @@ export function SignatureGate({ kind, data, guestName, onOpen }: { kind: GateKin
         <DevelopGate data={data} g={g} b={b} opening={opening} onOpen={() => open(2400)} />
       )}
       {!lite && !opening && (
-        <button type="button" onClick={() => open(300)} className="absolute bottom-5 right-4 z-10 min-h-10 cursor-pointer rounded-full bg-black/35 px-4 text-xs font-semibold text-white backdrop-blur hover:bg-black/50" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+        <button type="button" onClick={() => open(300)} className={`absolute bottom-3 right-3 z-10 min-h-11 cursor-pointer px-4 text-sm font-medium underline underline-offset-4 ${["wax", "develop", "tear", "piece"].includes(kind) ? "text-[var(--hero-text)]" : "text-white"}`} style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
           Bỏ qua
         </button>
       )}
@@ -554,13 +541,13 @@ export function SignatureGate({ kind, data, guestName, onOpen }: { kind: GateKin
 function LiteGate({ g, b, date, guestName, onOpen }: { g: string; b: string; date: string; guestName?: string; onOpen: () => void }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 bg-[var(--hero-bg)] px-8 text-center text-[var(--hero-text)]">
-      <p className="text-[11px] uppercase tracking-[0.4em] opacity-70">Thiệp mời cưới</p>
+      <p className="text-[15px]">Thiệp mời cưới</p>
       <p className="tpl-heading text-4xl leading-tight">
         {g}
-        <span className="tpl-script mx-2 text-[var(--primary)]">&amp;</span>
+        <span className="mx-2">&amp;</span>
         {b}
       </p>
-      {date && <p className="tabular-nums tracking-[0.2em]">{date}</p>}
+      {date && <p className="tabular-nums">{date}</p>}
       {guestName && <p className="text-sm opacity-80">Kính mời {guestName}</p>}
       <button type="button" onClick={onOpen} className="mt-2 min-h-12 cursor-pointer rounded-full bg-[var(--primary)] px-7 font-semibold text-[var(--on-primary)]">
         Mở thiệp
@@ -569,38 +556,26 @@ function LiteGate({ g, b, date, guestName, onOpen }: { g: string; b: string; dat
   );
 }
 
-type Dt = ReturnType<typeof formatDate>;
+const HINT = "text-center text-[15px]";
 
-/** Vé máy bay: kéo (hoặc chạm) cuống vé để xé theo đường đục lỗ. */
+/** Thẻ lên tàu: kéo (hoặc chạm) cuống vé để xé theo đường đục lỗ. */
 function TicketGate({ g, b, date, guestName, opening, onOpen }: { g: string; b: string; date: Dt; guestName?: string; opening: boolean; onOpen: () => void }) {
   const [dx, setDx] = useState(0);
   const drag = useRef<{ x: number } | null>(null);
   const torn = opening;
   const tear = () => !torn && onOpen();
   return (
-    <div
-      className="flex h-full items-center justify-center bg-[var(--hero-bg)] px-6"
-      style={{ backgroundImage: "repeating-linear-gradient(90deg, transparent 0 46px, rgba(255,255,255,.035) 46px 48px)" }}
-    >
-      <div className={`w-full max-w-[20rem] transition duration-700 ease-[cubic-bezier(.6,0,.3,1)] ${torn ? "-translate-y-[12%] scale-95" : ""}`}>
-        <div className="rounded-t-[20px] bg-[var(--surface)] px-6 pb-6 pt-5 text-[var(--text)] shadow-[0_30px_60px_-30px_rgba(0,0,0,.6)]">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[var(--primary)]">Thẻ lên tàu · TCW Air</p>
-          <div className="mt-4 flex items-end justify-between">
-            <p className="tpl-heading text-5xl font-bold leading-none">{code3(g)}</p>
-            <svg viewBox="0 0 24 24" className="mb-2 h-6 w-6 text-[var(--primary)]" fill="currentColor" aria-hidden>
-              <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" transform="rotate(90 12 12)" />
-            </svg>
-            <p className="tpl-heading text-5xl font-bold leading-none">{code3(b)}</p>
-          </div>
-          <p className="tpl-script mt-4 text-center text-3xl text-[var(--primary)]">
-            {g} &amp; {b}
+    <div className="flex h-full flex-col items-center justify-center bg-[var(--primary)] px-6">
+      <div className={`w-full max-w-[21rem] transition duration-700 ease-[cubic-bezier(.6,0,.3,1)] ${torn ? "-translate-y-[8%]" : ""}`}>
+        <div className="rounded-t-[10px] bg-[var(--surface)] px-5 pb-7 pt-5 text-[var(--text)]" style={PASS_BODY}>
+          <p className="flex justify-between text-[15px]">
+            <span>Thẻ lên tàu</span>
+            <span className="tabular-nums">{date ? `${date.day}.${date.month}.${date.year}` : ""}</span>
           </p>
-          <p className="mt-3 text-center text-xs uppercase tracking-[0.25em] text-[var(--muted)]">{date ? `${date.day}.${date.month}.${date.year} · ${date.time}` : "Chuyến bay đặc biệt"}</p>
-        </div>
-        {/* Đường đục lỗ + cuống vé xé được */}
-        <div className="relative h-0 border-t-2 border-dashed border-[var(--hero-bg)]/40">
-          <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[var(--hero-bg)]" aria-hidden />
-          <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[var(--hero-bg)]" aria-hidden />
+          <p className="tpl-heading mt-6 text-[3.2rem] font-semibold leading-[1.04] text-[var(--primary)]">
+            {g}
+            <span className="block">{b}</span>
+          </p>
         </div>
         <button
           type="button"
@@ -615,20 +590,21 @@ function TicketGate({ g, b, date, guestName, opening, onOpen }: { g: string; b: 
             drag.current = null;
             setDx(0);
           }}
-          className="block w-full cursor-grab touch-pan-y rounded-b-[20px] bg-[var(--surface)] px-6 py-4 text-left text-[var(--text)] shadow-[0_30px_60px_-30px_rgba(0,0,0,.6)] transition-transform duration-[650ms] ease-[cubic-bezier(.5,0,.3,1)] active:cursor-grabbing"
-          style={{ transform: torn ? "translate(120%, 40px) rotate(18deg)" : dx ? `translateX(${dx}px) rotate(${dx / 14}deg)` : undefined, transitionDuration: dx && !torn ? "0ms" : undefined }}
+          className="relative block w-full origin-top-right cursor-grab touch-pan-y transition-transform duration-[650ms] ease-[cubic-bezier(.5,0,.3,1)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60 active:cursor-grabbing"
+          style={{ transform: torn ? "translate(120%, 40px) rotate(14deg)" : dx ? `translateX(${dx}px) rotate(${dx / 18}deg)` : undefined, transitionDuration: dx && !torn ? "0ms" : undefined }}
           aria-label="Xé cuống vé để mở thiệp"
         >
-          <span className="flex items-center justify-between gap-3">
+          <span className="absolute inset-x-4 top-0 border-t-2 border-dotted border-[var(--text)]/40" aria-hidden />
+          <span className="flex items-end justify-between gap-4 rounded-b-[10px] bg-[var(--surface)] px-5 py-5 text-left text-[var(--text)]" style={PASS_EDGE}>
             <span className="min-w-0">
-              <span className="block text-[10px] uppercase tracking-[0.2em] text-[var(--muted)]">Hành khách</span>
-              <span className="tpl-heading block truncate text-lg font-bold">{guestName || "Khách quý"}</span>
+              <span className="block text-[13px] text-[var(--muted)]">Khách mời</span>
+              <span className="block text-lg font-semibold leading-snug">{guestName || "Quý khách"}</span>
             </span>
-            <span className="shrink-0 rounded-full bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-[var(--on-primary)]">Xé vé →</span>
+            <Barcode seed={`${g}${b}`} className="h-11 w-24 shrink-0" />
           </span>
         </button>
-        <p className={`mt-5 text-center text-xs text-[var(--hero-text)] opacity-70 transition-opacity ${torn ? "opacity-0" : ""}`}>Kéo cuống vé sang phải (hoặc chạm) để lên tàu</p>
       </div>
+      <p className={`mt-8 text-[var(--on-primary)] transition-opacity ${HINT} ${torn ? "opacity-0" : ""}`}>Kéo cuống vé sang phải hoặc chạm để xé</p>
     </div>
   );
 }
@@ -642,72 +618,60 @@ function WaxGate({ data, guestName, opening, onOpen }: { data: InvitationData; g
     setTimeout(onOpen, 520);
   };
   const [g, b] = names(data);
+  const mono = monoOf(data);
+  const size = "h-32 w-32";
   return (
-    <div className="relative flex h-full items-center justify-center bg-[var(--hero-bg)] [perspective:1600px]" style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(80,50,20,.035) 0 1px, transparent 1px 4px)" }}>
-      {/* Nắp phong bì */}
-      <div
-        className="absolute inset-x-0 top-0 z-[1] h-[55%] origin-top bg-[var(--accent)] shadow-[0_16px_30px_-16px_rgba(60,30,10,.45)] transition-transform duration-[900ms] ease-[cubic-bezier(.6,0,.3,1)] [backface-visibility:hidden]"
-        style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)", transform: opening ? "rotateX(178deg)" : undefined }}
-        aria-hidden
-      />
-      <div className="absolute inset-x-0 bottom-0 h-[52%] bg-[var(--surface)]" style={{ clipPath: "polygon(0 100%, 50% 0, 100% 100%)" }} aria-hidden />
-      {/* Mép gấp của phong bì */}
-      <svg className="pointer-events-none absolute inset-0 h-full w-full text-[var(--primary)]/25" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 0 L50 55 L100 0 M0 100 L50 48 L100 100" fill="none" stroke="currentColor" strokeWidth=".35" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className={`relative z-10 flex flex-col items-center text-center text-[var(--hero-text)] transition duration-500 ${opening ? "opacity-0" : ""}`}>
-        <p className="mb-6 text-[11px] uppercase tracking-[0.4em] opacity-70">{guestName ? `Gửi ${guestName}` : "Thiệp mời cưới"}</p>
-        <button type="button" onClick={press} aria-label="Bẻ dấu sáp để mở thiệp" className="relative cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary)]/40">
-          <WaxSeal monogram={monoOf(data)} className={`h-28 w-28 text-[22px] ${pressing ? "opacity-0" : "tpl-seal"}`} />
-          {/* Hai nửa sáp tách ra khi bẻ */}
-          {pressing && (
-            <>
-              <span className="tpl-sig-crack-l pointer-events-none absolute inset-0" aria-hidden>
-                <WaxSeal monogram={monoOf(data)} className="h-28 w-28 text-[22px]" style={{ clipPath: "polygon(0 0, 52% 0, 44% 50%, 56% 100%, 0 100%)" }} />
-              </span>
-              <span className="tpl-sig-crack-r pointer-events-none absolute inset-0" aria-hidden>
-                <WaxSeal monogram={monoOf(data)} className="h-28 w-28 text-[22px]" style={{ clipPath: "polygon(52% 0, 100% 0, 100% 100%, 56% 100%, 44% 50%)" }} />
-              </span>
-            </>
-          )}
-        </button>
-        <p className="tpl-heading mt-6 text-2xl">
-          {g} <span className="tpl-script text-[var(--primary)]">&amp;</span> {b}
+    <div className="relative h-full bg-[#e9e6e1] [perspective:1600px]">
+      {/* Hai cánh bên và cánh dưới: ba sắc giấy gần nhau, đủ để thấy nếp gấp */}
+      <div className="absolute inset-0 bg-[#e2ded8]" style={{ clipPath: "polygon(0 0, 50% 50%, 0 100%, 100% 100%, 50% 50%, 100% 0)" }} aria-hidden />
+      <div className="absolute inset-0 bg-[#efece8]" style={{ clipPath: "polygon(0 100%, 50% 47%, 100% 100%)" }} aria-hidden />
+      <div className="absolute inset-x-0 top-0 h-[52%] origin-top transition-transform duration-[900ms] ease-[cubic-bezier(.6,0,.3,1)] [backface-visibility:hidden] [filter:drop-shadow(0_3px_5px_rgba(60,40,30,.22))]" style={{ transform: opening ? "rotateX(178deg)" : undefined }} aria-hidden>
+        <div className="h-full w-full bg-[#f6f4f1]" style={{ clipPath: "polygon(0 0, 100% 0, 50% 100%)" }} />
+      </div>
+      <button type="button" onClick={press} aria-label="Bẻ dấu sáp để mở thiệp" className={`absolute left-1/2 top-[51%] z-10 ${size} -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full transition-opacity duration-500 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary)]/40 ${opening ? "opacity-0" : ""}`}>
+        {!pressing && <WaxSeal mono={mono} className={size} />}
+        {pressing && (
+          <>
+            <span className="tpl-sig-crack-l pointer-events-none absolute inset-0" aria-hidden>
+              <WaxSeal mono={mono} className={size} style={{ clipPath: "polygon(0 0, 52% 0, 44% 50%, 56% 100%, 0 100%)" }} />
+            </span>
+            <span className="tpl-sig-crack-r pointer-events-none absolute inset-0" aria-hidden>
+              <WaxSeal mono={mono} className={size} style={{ clipPath: "polygon(52% 0, 100% 0, 100% 100%, 56% 100%, 44% 50%)" }} />
+            </span>
+          </>
+        )}
+      </button>
+      <div className={`absolute inset-x-6 bottom-[13%] text-center text-[var(--hero-text)] transition-opacity duration-500 ${opening ? "opacity-0" : ""}`}>
+        <p className="tpl-heading text-[2rem] leading-tight">
+          {g} và {b}
         </p>
-        <p className="mt-2 text-xs opacity-70">Chạm vào dấu sáp để mở phong bì</p>
+        {guestName && <p className="mt-1 text-[17px]">Kính gửi {guestName}</p>}
+        <p className={`mt-4 text-[var(--muted)] ${HINT}`}>Chạm vào dấu sáp để mở thiệp</p>
       </div>
     </div>
   );
 }
 
 /** Tờ báo gấp đôi: chạm để mở trang nhất. */
-function PressGate({ g, b, date, opening, onOpen }: { g: string; b: string; date: Dt; opening: boolean; onOpen: () => void }) {
+function PressGate({ data, date, opening, onOpen }: { data: InvitationData; date: Dt; opening: boolean; onOpen: () => void }) {
+  const [g, b] = names(data);
+  const src = data.coverPhoto || data.gallery[0] || "";
   return (
-    <div className="flex h-full items-center justify-center bg-[#2b2925] px-5 [perspective:1800px]">
-      <button type="button" onClick={onOpen} className="group relative w-full max-w-[22rem] cursor-pointer text-left text-[#1b1a17]" aria-label="Mở tờ báo để xem thiệp">
-        {/* Nửa dưới (lộ ra khi mở) */}
-        <div className="h-[12rem] bg-[#f2eee3] px-5 pt-4 shadow-[0_30px_60px_-30px_rgba(0,0,0,.7)]" style={{ backgroundImage: "radial-gradient(rgba(0,0,0,.05) 1px, transparent 1px)", backgroundSize: "3px 3px" }}>
-          <p className="tpl-heading text-2xl font-bold leading-tight">
-            {g} &amp; {b} về chung một nhà
-          </p>
-          <div className="mt-3 columns-2 gap-4 text-[11px] leading-snug opacity-70">
-            Hai gia đình vui mừng báo tin lễ thành hôn của hai con. Thời gian, địa điểm và lời mời chi tiết in ở trang trong. Kính mời quý độc giả đón đọc và đến chung vui.
-          </div>
+    <div className="flex h-full flex-col items-center justify-center bg-[var(--primary)] px-5 [perspective:1800px]">
+      <button type="button" onClick={onOpen} className="relative w-full max-w-[23rem] cursor-pointer text-left text-[var(--hero-text)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60" aria-label="Mở tờ báo để xem thiệp">
+        <div className={`h-[17rem] overflow-hidden bg-[var(--hero-bg)] px-4 pt-4 transition-transform duration-[1000ms] ease-[cubic-bezier(.6,0,.3,1)] ${opening ? "translate-y-[50%]" : ""}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {src && <img src={src} alt="" className="h-full w-full object-cover mix-blend-multiply grayscale" />}
         </div>
-        {/* Nửa trên: gập xuống che nửa dưới, lật lên khi mở */}
-        <div
-          className="absolute inset-x-0 top-0 h-[12rem] origin-bottom bg-[#f2eee3] px-5 pt-4 shadow-[0_-1px_0_rgba(0,0,0,.15)] transition-transform duration-[1000ms] ease-[cubic-bezier(.6,0,.3,1)] [backface-visibility:hidden]"
-          style={{ transform: opening ? "rotateX(-178deg)" : "rotateX(-2deg)", backgroundImage: "radial-gradient(rgba(0,0,0,.05) 1px, transparent 1px)", backgroundSize: "3px 3px" }}
-        >
-          <div className="flex justify-between border-b border-current/60 pb-1 text-[9px] uppercase tracking-[0.18em]">
-            <span>{date ? `Số ${date.day}${date.month}` : "Số đặc biệt"}</span>
-            <span>{date?.year}</span>
-          </div>
-          <p className="tpl-heading mt-2 text-center text-5xl font-black uppercase leading-none tracking-tight">Báo Tin Vui</p>
-          <div className="mt-2 border-y-[3px] border-double border-current py-0.5 text-center text-[9px] uppercase tracking-[0.3em]">Đặc san ngày chung đôi</div>
-          <p className="mt-6 text-center text-sm font-semibold text-[#b3261e]">Chạm để mở báo ↓</p>
+        {/* Nửa trên gập xuống che ảnh, lật lên khi mở */}
+        <div className="absolute inset-0 origin-top bg-[var(--hero-bg)] px-4 pt-3 shadow-[0_10px_22px_-10px_rgba(0,0,0,.55)] transition-transform duration-[1000ms] ease-[cubic-bezier(.6,0,.3,1)] @container [backface-visibility:hidden]" style={{ transform: opening ? "rotateX(178deg)" : undefined }}>
+          <Masthead date={date} />
+          <p className="tpl-heading mt-4 text-[2.5rem] font-semibold leading-[1.04] tracking-[-0.025em]">
+            {g} cưới {b}
+          </p>
         </div>
       </button>
+      <p className={`mt-8 text-[var(--on-primary)] transition-opacity ${HINT} ${opening ? "opacity-0" : ""}`}>Chạm để mở báo</p>
     </div>
   );
 }
@@ -716,25 +680,19 @@ function PressGate({ g, b, date, opening, onOpen }: { g: string; b: string; date
 function DevelopGate({ data, g, b, opening, onOpen }: { data: InvitationData; g: string; b: string; opening: boolean; onOpen: () => void }) {
   const src = data.coverPhoto || data.gallery[0] || "";
   return (
-    <div className="flex h-full flex-col items-center justify-center px-6" style={WOOD}>
-      <button type="button" onClick={onOpen} className={`w-full max-w-[17rem] cursor-pointer bg-[#fbf9f4] p-3 pb-14 shadow-[0_24px_40px_-14px_rgba(40,20,5,.6)] transition duration-700 ${opening ? "rotate-0 scale-105" : "-rotate-3"}`} aria-label="Chạm để rửa tấm ảnh và mở thiệp">
-        <div className="relative aspect-square w-full overflow-hidden bg-[#3b3631]">
+    <div className="flex h-full flex-col items-center justify-center bg-[var(--hero-bg)] px-6 text-[var(--hero-text)]">
+      <button type="button" onClick={onOpen} className={`w-full max-w-[19rem] cursor-pointer bg-[#f7f7f4] p-4 pb-0 shadow-[-10px_16px_26px_-10px_rgba(24,38,48,.45)] transition-transform duration-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white ${opening ? "rotate-0" : "-rotate-2"}`} aria-label="Chạm để rửa tấm ảnh và mở thiệp">
+        <span className="relative block aspect-[79/80] w-full overflow-hidden bg-[#56625f]">
           {src && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={src}
-              alt=""
-              className="h-full w-full object-cover transition-[filter,opacity] duration-[1800ms] ease-out"
-              style={{ filter: opening ? "none" : "sepia(1) saturate(0) brightness(1.9) contrast(.35) blur(4px)", opacity: opening ? 1 : 0.55 }}
-            />
+            <img src={src} alt="" className="h-full w-full object-cover transition-[filter,opacity] duration-[1800ms] ease-out" style={{ filter: opening ? "none" : "saturate(.2) contrast(.5) blur(3px)", opacity: opening ? 1 : 0.14 }} />
           )}
-          <span className={`absolute inset-0 bg-[#4a4540] mix-blend-multiply transition-opacity duration-[1800ms] ${opening ? "opacity-0" : "opacity-80"}`} aria-hidden />
-        </div>
-        <p className={`tpl-script mt-3 text-center text-2xl text-[#3a2f26] transition-opacity duration-700 ${opening ? "opacity-100 delay-1000" : "opacity-0"}`}>
+        </span>
+        <span className="flex h-[4.6rem] items-center justify-center text-2xl text-[#28323a]" style={{ fontFamily: "'Patrick Hand', var(--f-script)" }}>
           {g} &amp; {b}
-        </p>
+        </span>
       </button>
-      <p className={`mt-6 text-center text-sm text-[#f6efe3] transition-opacity ${opening ? "opacity-0" : "opacity-85"}`}>Chạm vào tấm ảnh để rửa ảnh</p>
+      <p className={`mt-9 transition-opacity ${HINT} ${opening ? "opacity-0" : ""}`}>Chạm vào tấm ảnh để ảnh hiện lên</p>
     </div>
   );
 }

@@ -230,7 +230,7 @@ Mỗi sự kiện chỉ hiện bản đồ khi đã nhập **Link Google Maps** 
 | `/#lien-he`: form đặt lịch tư vấn **kèm ảnh đã thả tim** | `/admin/bookings` |
 
 - Ảnh thả tim trong bộ sưu tập lưu trên trình duyệt khách (tối đa 60), gửi đi cùng yêu cầu tư vấn.
-- Khi phát triển (`npm run setup`), seed tạo 6 album và 3 album mẫu bằng ảnh Unsplash. Production không tạo, trừ khi `SEED_DEMO=true`.
+- Khi phát triển (`npm run setup`), seed tạo 6 album và 3 album mẫu bằng ảnh mẫu trong `public/demo`. Production không tạo, trừ khi `SEED_DEMO=true`.
 
 ### Công cụ miễn phí
 

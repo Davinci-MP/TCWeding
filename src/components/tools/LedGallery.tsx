@@ -66,7 +66,7 @@ export function LedGallery() {
                   <span className="min-w-0">
                     <span className="block font-semibold">
                       {pr.name}
-                      {pr.tag && <span className="ml-2 rounded-full bg-zinc-900 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-[0.14em] text-[#f1d58a]">{pr.tag}</span>}
+                      {pr.tag && <span className="ml-2 rounded bg-zinc-900 px-1.5 py-0.5 align-middle text-[11px] font-medium text-white">{pr.tag}</span>}
                     </span>
                     <span className="block truncate text-sm text-zinc-500">{pr.note ?? "Phối sẵn màu, font và bố cục"}</span>
                   </span>
